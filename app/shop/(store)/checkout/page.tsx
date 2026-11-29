@@ -29,6 +29,9 @@ export default function CheckoutPage() {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set once paid: the cart is emptied before the order page loads, and the
+  // form would otherwise flash an empty cart ("Free") in between.
+  const [paid, setPaid] = useState(false);
   const [payment, setPayment] = useState<{
     clientSecret: string;
     orderUrl: string;
@@ -89,6 +92,7 @@ export default function CheckoutPage() {
       if (!res.ok || !body.orderUrl) throw new Error(body.message ?? "Something went wrong. Please try again.");
       if (!body.clientSecret) {
         // Free order — nothing to pay.
+        setPaid(true);
         cart.clear();
         window.location.href = body.orderUrl;
         return;
@@ -105,6 +109,15 @@ export default function CheckoutPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (paid) {
+    return (
+      <div className="text-center" role="status">
+        <h1 className="font-display text-3xl text-tal-plum">Thank you!</h1>
+        <p className="mt-4 text-tal-plum-soft">Payment received — taking you to your order…</p>
+      </div>
+    );
   }
 
   if (cart.items.length === 0 && !payment) {
@@ -208,7 +221,10 @@ export default function CheckoutPage() {
                 name={details.name}
                 email={details.email}
                 totalCents={cart.totalCents}
-                onPaid={cart.clear}
+                onPaid={() => {
+                  setPaid(true);
+                  cart.clear();
+                }}
                 onBack={() => setPayment(null)}
               />
             </Elements>

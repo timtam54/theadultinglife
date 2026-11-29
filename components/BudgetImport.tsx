@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AiConsentGate } from "@/components/AiConsentGate";
+import { ScanProgressDialog } from "@/components/FileFieldInput";
 import { useAiConsent } from "@/hooks/useAiConsent";
 import type { BudgetImportResult } from "@/lib/services/budget-import";
 import { BUCKETS, BUCKET_INFO, PERIOD_LABELS, type BudgetPeriod, type BudgetSection } from "@/lib/budget";
@@ -51,14 +52,14 @@ export function BudgetImportButton({
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const consent = useAiConsent();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"uploading" | "reading" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [review, setReview] = useState<{ result: BudgetImportResult; filename: string } | null>(null);
 
   async function handleFile(file: File) {
     setError(null);
     if (!(await consent.requestConsent("scan-document"))) return;
-    setBusy("Uploading…");
+    setBusy("uploading");
     try {
       const form = new FormData();
       form.append("file", file);
@@ -69,7 +70,7 @@ export function BudgetImportButton({
       if (!up.ok) throw new Error("Couldn’t upload the file — try again.");
       const { file: saved } = (await up.json()) as { file: { id: string } };
       router.refresh(); // the file now shows in Documents, whatever happens next
-      setBusy("Reading your budget…");
+      setBusy("reading");
       const res = await fetch("/api/budget/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -113,19 +114,29 @@ export function BudgetImportButton({
           if (f) void handleFile(f);
         }}
       />
+      {/* Same look as every other folder's AI scan button. */}
       <button
         type="button"
         disabled={busy != null}
         onClick={() => inputRef.current?.click()}
         title="Upload an Excel, CSV, PDF or photo of your current budget and AI will fill in the budget for you to check"
         className={
-          "inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-tal-line bg-white text-sm font-medium text-tal-plum hover:bg-tal-cream-soft disabled:opacity-60 " +
+          "inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-black text-white text-sm font-medium shadow-sm transition-all hover:bg-tal-plum hover:scale-105 disabled:opacity-70 disabled:hover:scale-100 " +
           className
         }
       >
-        <span aria-hidden>✨</span>
-        {busy ?? "Import from Excel or a file"}
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+          <path
+            d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10M12 8v8"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        Upload &amp; scan a file
       </button>
+      {busy && !consent.pendingKind && <ScanProgressDialog stage={busy} />}
       {error && (
         <span role="alert" className="basis-full text-xs text-red-700">
           {error}

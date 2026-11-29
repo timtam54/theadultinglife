@@ -322,8 +322,10 @@ export default async function SubcategoryPage({
                 calendar events; "Upload Document" just keeps a file. */}
             {isPlanner && <RoutineScanButton subcategoryId={folder.id} />}
             {isPlanner && <FolderUploader subcategoryId={folder.id} uploadOnly />}
+            {/* Budgets: its AI scan is "Upload & scan a file" in the planner, so
+                the header only keeps a copy — no "Take photo" to confuse. */}
             {keepsDocuments && (
-              <FolderUploader subcategoryId={folder.id} targetUserId={targetUserId} />
+              <FolderUploader subcategoryId={folder.id} targetUserId={targetUserId} uploadOnly={isBudget} />
             )}
             {hasForm && pageGroup && folder.id === "personal.drivers_licence" && (
               <ScanLicenceButton

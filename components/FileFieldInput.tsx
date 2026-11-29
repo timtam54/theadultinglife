@@ -621,7 +621,7 @@ function ScanOutcomeDialog({ outcome, onClose }: { outcome: ScanOutcome; onClose
 /** While a file uploads and the AI reads it — so it doesn't look stuck or
  *  failed. Can't be closed; it goes when the scan finishes (then the result
  *  popup shows). */
-function ScanProgressDialog({ stage }: { stage: "uploading" | "reading" }) {
+export function ScanProgressDialog({ stage }: { stage: "uploading" | "reading" }) {
   return (
     <div
       role="dialog"
