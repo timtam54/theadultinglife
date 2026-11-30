@@ -10,7 +10,8 @@ export type AiConsentKind =
   | "read-form-image"
   | "goal-coach"
   | "form-coach"
-  | "search-assist";
+  | "search-assist"
+  | "tal-ai";
 
 const STORAGE_PREFIX = "tal.ai-consent.";
 
@@ -51,6 +52,11 @@ const COPY: Record<
   "search-assist": {
     title: "Ask TAL AI to find it",
     body: "Your search words are sent to OpenAI, with the names of the app's folders and pages, so it can work out where to find what you're after. Nothing you've stored in your folders is sent. It isn't used to train their models.",
+    action: "Continue",
+  },
+  "tal-ai": {
+    title: "Ask TAL AI",
+    body: "Your questions are sent to OpenAI so TAL AI can answer them from The Adulting Life's guides. Only what you type in this chat is sent — nothing from your folders. It isn't used to train their models. Please don't type passwords, card or account numbers, or tax file numbers. Answers are a guide only, not professional advice.",
     action: "Continue",
   },
   "read-form-image": {

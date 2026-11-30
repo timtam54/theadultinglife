@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AiDisclaimer } from "@/components/AiDisclaimer";
+import { AiConsentGate } from "@/components/AiConsentGate";
+import { useAiConsent } from "@/hooks/useAiConsent";
 import { helpSlugToRoute } from "@/lib/help/route-to-slug";
 
 interface Citation {
@@ -41,6 +43,7 @@ export function TalAiChat() {
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const consent = useAiConsent();
   const [reportedIds, setReportedIds] = useState<Set<string>>(new Set());
   const [reportBusyId, setReportBusyId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -55,6 +58,8 @@ export function TalAiChat() {
   async function send(promptOverride?: string) {
     const text = (promptOverride ?? input).trim();
     if (!text || streaming) return;
+    // First question on this device: ask for AI consent (Privacy Policy).
+    if (!(await consent.requestConsent("tal-ai"))) return;
     if (!promptOverride) setInput("");
     setError(null);
     const next: Message[] = [
@@ -78,7 +83,7 @@ export function TalAiChat() {
       });
 
       if (!res.ok || !res.body) {
-        throw new Error(`chat_failed_${res.status}`);
+        throw new Error(chatErrorMessage(res.status));
       }
 
       // Citations arrive on a header before the streamed text — decode once
@@ -121,7 +126,8 @@ export function TalAiChat() {
         });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "chat_failed");
+      // A dropped connection mid-answer is a TypeError from fetch/stream.
+      setError(e instanceof Error && !(e instanceof TypeError) ? e.message : chatErrorMessage(0));
       setMessages((prev) => prev.slice(0, -1));
     } finally {
       setStreaming(false);
@@ -283,9 +289,12 @@ export function TalAiChat() {
       </div>
 
       {error && (
-        <div className="px-5 py-2 text-xs text-red-700 bg-red-50 border-t border-red-100">
+        <div role="alert" className="px-5 py-2 text-xs text-red-700 bg-red-50 border-t border-red-100">
           {error}
         </div>
+      )}
+      {consent.pendingKind && (
+        <AiConsentGate kind={consent.pendingKind} onGranted={consent.onGranted} onCancel={consent.onCancel} />
       )}
 
       <div className="border-t border-tal-line p-3 flex items-end gap-2">
@@ -326,4 +335,13 @@ function ThumbsDownIcon() {
       />
     </svg>
   );
+}
+
+/** What to tell the person when TAL AI can't answer (never a raw code). */
+function chatErrorMessage(status: number): string {
+  if (status === 402) return "TAL AI is part of TAL Premium. Subscribe to keep asking questions.";
+  if (status === 401) return "You've been signed out. Please sign in again to keep chatting.";
+  if (status === 429) return "That's a lot of questions in a short time. Please wait a minute and try again.";
+  if (status === 400) return "Please type a question first.";
+  return "TAL AI couldn't answer just now. Please try again in a moment.";
 }
