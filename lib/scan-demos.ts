@@ -58,6 +58,7 @@ export const SCAN_DEMOS: Record<string, ScanDemo> = {
   "education.course_storage": { sample: "/scan-demos/sample_course_storage.pdf", kind: "fields" },
   "education.courses_enrolment": { sample: "/scan-demos/sample_courses_enrolment.pdf", kind: "fields" },
   "education.other_courses_details": { sample: "/scan-demos/sample_other_courses_details.pdf", kind: "fields" },
+  "education.primary_details": { sample: "/scan-demos/sample_primary_education.pdf", kind: "fields" },
   "education.primary_reports": { sample: "/scan-demos/sample_primary_details.pdf", kind: "fields" },
   "education.secondary_reports": { sample: "/scan-demos/sample_secondary_details.pdf", kind: "fields" },
   "education.study_plan": { sample: "/scan-demos/sample_study_plan.pdf", kind: "fields" },

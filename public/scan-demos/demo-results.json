@@ -3845,5 +3845,95 @@
         "fromProfile": false
       }
     ]
+  },
+  "education.primary_details": {
+    "kind": "fields",
+    "fields": [
+      {
+        "label": "School name",
+        "value": "Wattlebrook State School",
+        "fromProfile": false
+      },
+      {
+        "label": "School address",
+        "value": "41 Banksia Drive, Kenmore Hills QLD 4069",
+        "fromProfile": false
+      },
+      {
+        "label": "Year started",
+        "value": "2017",
+        "fromProfile": false
+      },
+      {
+        "label": "Year finished",
+        "value": "2023",
+        "fromProfile": false
+      },
+      {
+        "label": "Final grade",
+        "value": "Year 6",
+        "fromProfile": false
+      },
+      {
+        "label": "Student name",
+        "value": "Ava Grace TAYLOR",
+        "fromProfile": false
+      },
+      {
+        "label": "Date of birth",
+        "value": "2012-03-14",
+        "fromProfile": false
+      },
+      {
+        "label": "Parents / guardians",
+        "value": "Sarah Louise Taylor and James Michael Taylor",
+        "fromProfile": false
+      },
+      {
+        "label": "Home address",
+        "value": "14 Wattle Grove, Brookfield QLD 4069",
+        "fromProfile": false
+      },
+      {
+        "label": "Student number",
+        "value": "WSS-2017-0418",
+        "fromProfile": false
+      },
+      {
+        "label": "Date enrolled",
+        "value": "2017-01-23",
+        "fromProfile": false
+      },
+      {
+        "label": "Date completed",
+        "value": "2023-12-08",
+        "fromProfile": false
+      },
+      {
+        "label": "Class teacher",
+        "value": "Mrs K. Nguyen (6N)",
+        "fromProfile": false
+      },
+      {
+        "label": "Attendance",
+        "value": "96% (187 of 195 days)",
+        "fromProfile": false
+      },
+      {
+        "label": "Overall achievement",
+        "value": "A (Very High) — English, Mathematics, Science",
+        "fromProfile": false
+      },
+      {
+        "label": "Responsibilities",
+        "value": "School Captain 2023; Library Monitor",
+        "fromProfile": false
+      },
+      {
+        "label": "Awards",
+        "value": "Principal's Award for Leadership; Citizenship Award",
+        "fromProfile": false
+      }
+    ]
   }
 }
