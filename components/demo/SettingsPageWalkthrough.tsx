@@ -107,8 +107,8 @@ const ICONS: Record<string, ReactNode> = {
 }
 const NAV = [
   { t: "Dashboard", i: "home" }, { t: "Setup guide", i: "sparkle" }, { t: "The Adulting Life Organiser", i: "folder" },
-  { t: "Documents", i: "doc" }, { t: "Receipts", i: "receipt", badge: "New" }, { t: "Peace of Mind Planner", i: "doc" },
-  { t: "Learn", i: "plane", badge: "New" }, { t: "TAL AI", i: "robot" }, { t: "Tasks", i: "check" }, { t: "Reminders", i: "bell" },
+  { t: "Documents", i: "doc" }, { t: "Receipts", i: "receipt" }, { t: "Peace of Mind Planner", i: "doc" },
+  { t: "Learn", i: "plane" }, { t: "TAL AI", i: "robot" }, { t: "Tasks", i: "check" }, { t: "Reminders", i: "bell" },
   { t: "Emergency", i: "emergency" }, { t: "Settings", i: "gear" }, { t: "Subscription", i: "card" }, { t: "Maps", i: "map" },
 ]
 const NAV_SETTINGS = 11
@@ -230,7 +230,6 @@ function DShell({ children, h, nav }: { children: ReactNode; h: number; nav: num
           className={`flex items-center gap-3 rounded-xl px-3 text-[13px] ${k === nav ? "bg-tal-cream-soft font-medium text-tal-plum" : "text-white/85"}`}>
           <span className="flex h-5 w-5 shrink-0 items-center justify-center">{ICONS[n.i]}</span>
           <span className="flex-1 truncate">{n.t}</span>
-          {n.badge && <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${k === nav ? "bg-black text-white" : "bg-white text-black"}`}>{n.badge}</span>}
         </Box>
       ))}
       <Box x={SB} y={0} w={1200 - SB} h={64} className="border-b border-tal-line bg-tal-cream-soft/95" />

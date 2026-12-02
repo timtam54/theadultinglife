@@ -107,6 +107,9 @@ export function NewReceiptClient() {
   const [file, setFile] = useState<File | null>(null);
   const [confidence, setConfidence] = useState<Scan["confidence"] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A required field that's missing: shown at that field, outlined in red,
+  // and scrolled into view (rather than a note at the bottom of the form).
+  const [fieldError, setFieldError] = useState<{ field: ReceiptField; message: string } | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [duplicates, setDuplicates] = useState<DuplicateHit[]>([]);
   const [duplicateAck, setDuplicateAck] = useState(false);
@@ -207,30 +210,36 @@ export function NewReceiptClient() {
     return () => clearTimeout(t);
   }, [mode, form.receiptDate, form.amount, form.isRefund, form.supplier]);
 
+  function flagField(field: ReceiptField, message: string) {
+    setFieldError({ field, message });
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`receipt-field-${field}`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    });
+  }
+
   async function save() {
     setError(null);
+    setFieldError(null);
     if (!form.receiptDate) {
-      setError("Please enter the receipt date.");
+      flagField("receiptDate", "Please enter the receipt date.");
       return;
     }
     const rawAmount = parseFloat(form.amount);
     if (!isFinite(rawAmount) || rawAmount === 0) {
-      setError("Please enter a valid amount.");
+      flagField("amount", "Please enter the amount.");
       return;
     }
     const amount = form.isRefund
       ? -Math.abs(rawAmount)
       : Math.abs(rawAmount);
     if (!form.status) {
-      setError(
-        "Choose how to file this receipt: Needs checking, Personal, or Ready for accountant."
-      );
+      flagField("status", "Choose one: Needs checking, Personal, or Ready for accountant.");
       return;
     }
     if (duplicates.length > 0 && !duplicateAck) {
-      setError(
-        `Looks like a duplicate of an existing receipt. Tick "Save anyway" below to continue, or Start over to skip.`
-      );
+      flagField("duplicate", `Tick "Save anyway" if this isn't a duplicate, or press Start over to skip it.`);
       return;
     }
     setMode("saving");
@@ -386,8 +395,11 @@ export function NewReceiptClient() {
     );
   }
 
-  const set = <K extends keyof FormState>(k: K, v: FormState[K]) =>
+  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => {
     setForm((prev) => ({ ...prev, [k]: v }));
+    if (fieldError?.field === k) setFieldError(null);
+  };
+  const errFor = (f: ReceiptField) => (fieldError?.field === f ? fieldError.message : undefined);
 
   return (
     <div className="rounded-2xl border border-tal-line bg-white p-6">
@@ -439,7 +451,13 @@ export function NewReceiptClient() {
       )}
 
       {duplicates.length > 0 && (
-        <div className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3">
+        <div
+          id="receipt-field-duplicate"
+          className={
+            "mb-4 rounded-xl border bg-rose-50 px-4 py-3 " +
+            (errFor("duplicate") ? "border-red-500 ring-2 ring-red-300" : "border-rose-300")
+          }
+        >
           <div className="text-sm font-medium text-rose-900 mb-1">
             Looks like a duplicate
           </div>
@@ -458,11 +476,19 @@ export function NewReceiptClient() {
             <input
               type="checkbox"
               checked={duplicateAck}
-              onChange={(e) => setDuplicateAck(e.target.checked)}
+              onChange={(e) => {
+                setDuplicateAck(e.target.checked);
+                if (fieldError?.field === "duplicate") setFieldError(null);
+              }}
               className="h-4 w-4"
             />
             Save anyway — this isn&apos;t a duplicate.
           </label>
+          {errFor("duplicate") && (
+            <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+              {errFor("duplicate")}
+            </p>
+          )}
         </div>
       )}
 
@@ -482,7 +508,7 @@ export function NewReceiptClient() {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Date *">
+        <Field label="Date *" id="receiptDate" error={errFor("receiptDate")}>
           <input
             type="date"
             value={form.receiptDate}
@@ -490,7 +516,7 @@ export function NewReceiptClient() {
             className={inputCls}
           />
         </Field>
-        <Field label="Amount (incl. GST) *">
+        <Field label="Amount (incl. GST) *" id="amount" error={errFor("amount")}>
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               {form.isRefund && (
@@ -630,7 +656,7 @@ export function NewReceiptClient() {
             <span>Yes, this is a depreciating asset</span>
           </label>
         </Field>
-        <Field label="How should we file this? *" className="sm:col-span-2">
+        <Field label="How should we file this? *" className="sm:col-span-2" id="status" error={errFor("status")}>
           <div className="grid gap-2 sm:grid-cols-3">
             {(
               [
@@ -724,6 +750,7 @@ export function NewReceiptClient() {
             setDuplicates([]);
             setDuplicateAck(false);
             setNullFields([]);
+            setFieldError(null);
           }}
           className="h-10 px-4 rounded-xl border border-tal-line bg-white text-sm text-tal-plum hover:bg-tal-cream-soft"
         >
@@ -745,19 +772,38 @@ export function NewReceiptClient() {
 const inputCls =
   "w-full h-9 px-3 rounded-xl border border-tal-line bg-white text-sm text-tal-plum";
 
+type ReceiptField = "receiptDate" | "amount" | "status" | "duplicate";
+
 function Field({
   label,
   className,
   children,
+  id,
+  error,
 }: {
   label: string;
   className?: string;
   children: React.ReactNode;
+  /** Lets a validation error scroll to and outline this field. */
+  id?: ReceiptField;
+  /** Shown under the field, with the field outlined in red. */
+  error?: string;
 }) {
   return (
-    <label className={`block ${className ?? ""}`}>
-      <span className="block text-xs text-tal-plum-soft mb-1">{label}</span>
+    <label
+      id={id ? `receipt-field-${id}` : undefined}
+      className={
+        `block ${className ?? ""} ` +
+        (error ? "rounded-xl border-2 border-red-500 bg-red-50/60 p-2 -m-2" : "")
+      }
+    >
+      <span className={"block text-xs mb-1 " + (error ? "font-medium text-red-700" : "text-tal-plum-soft")}>{label}</span>
       {children}
+      {error && (
+        <span role="alert" className="mt-1.5 block text-sm font-medium text-red-700">
+          {error}
+        </span>
+      )}
     </label>
   );
 }

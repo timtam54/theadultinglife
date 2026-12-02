@@ -77,8 +77,8 @@ const ICONS: Record<string, ReactNode> = {
 }
 const NAV = [
   { t: "Dashboard", i: "home" }, { t: "Setup guide", i: "sparkle" }, { t: "The Adulting Life Organiser", i: "folder" },
-  { t: "Documents", i: "doc" }, { t: "Receipts", i: "receipt", badge: "New" }, { t: "Peace of Mind Planner", i: "doc" },
-  { t: "Learn", i: "plane", badge: "New" }, { t: "TAL AI", i: "robot" }, { t: "Tasks", i: "check" }, { t: "Reminders", i: "bell" },
+  { t: "Documents", i: "doc" }, { t: "Receipts", i: "receipt" }, { t: "Peace of Mind Planner", i: "doc" },
+  { t: "Learn", i: "plane" }, { t: "TAL AI", i: "robot" }, { t: "Tasks", i: "check" }, { t: "Reminders", i: "bell" },
   { t: "Emergency", i: "emergency" }, { t: "Settings", i: "gear" }, { t: "Subscription", i: "card" }, { t: "Maps", i: "map" },
 ]
 const SearchIcon = ({ size = 16 }: { size?: number }) => (
@@ -936,7 +936,6 @@ function DShell({ children, query, typed, addOpen, userOpen, h = D_H, fabs = tru
           className={`flex items-center gap-3 rounded-xl px-3 text-[13px] ${k === active ? "bg-tal-cream-soft font-medium text-tal-plum" : "text-white/85"}`}>
           <span className="flex h-5 w-5 shrink-0 items-center justify-center">{ICONS[n.i]}</span>
           <span className="flex-1 truncate">{n.t}</span>
-          {n.badge && <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${k === active ? "bg-black text-white" : "bg-white text-black"}`}>{n.badge}</span>}
         </Box>
       ))}
       <Box x={16} y={772} w={208} h={136} className="flex flex-col items-center justify-center rounded-2xl bg-tal-cream-soft p-5 text-center text-tal-plum">
@@ -1776,7 +1775,6 @@ function PDrawer() {
         <Box key={n.t} x={12} y={dNavY(k)} w={DRAWER_W - 24} h={40} className={`flex items-center gap-3 rounded-xl px-3 text-sm ${k === 0 ? "bg-tal-cream-soft font-medium text-tal-plum" : "text-white/85"}`}>
           <span className="flex h-5 w-5 shrink-0 items-center justify-center">{ICONS[n.i]}</span>
           <span className="flex-1 truncate">{n.t}</span>
-          {n.badge && <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${k === 0 ? "bg-black text-white" : "bg-white text-black"}`}>{n.badge}</span>}
           <span className={`flex h-8 w-6 shrink-0 items-center justify-center text-xs font-semibold ${k === 0 ? "text-tal-plum/70" : "text-white/70"}`}>ⓘ</span>
         </Box>
       ))}

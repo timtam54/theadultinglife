@@ -27,8 +27,8 @@ const Box = ({ x, y, w, h, children, className = "", style }: { x: number; y: nu
 
 const NAV: { t: string; i: typeof Home; badge?: string }[] = [
   { t: "Dashboard", i: Home }, { t: "Setup guide", i: Sparkles }, { t: "The Adulting Life Organiser", i: Folder },
-  { t: "Documents", i: FileText }, { t: "Receipts", i: Receipt, badge: "New" }, { t: "Peace of Mind Planner", i: FileText },
-  { t: "Learn", i: Plane, badge: "New" }, { t: "TAL AI", i: Bot }, { t: "Tasks", i: CheckCircle2 }, { t: "Reminders", i: Bell },
+  { t: "Documents", i: FileText }, { t: "Receipts", i: Receipt }, { t: "Peace of Mind Planner", i: FileText },
+  { t: "Learn", i: Plane }, { t: "TAL AI", i: Bot }, { t: "Tasks", i: CheckCircle2 }, { t: "Reminders", i: Bell },
   { t: "Emergency", i: Siren }, { t: "Settings", i: Settings }, { t: "Subscription", i: CreditCard }, { t: "Maps", i: MapIcon },
 ]
 

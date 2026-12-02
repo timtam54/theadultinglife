@@ -252,7 +252,6 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/receipts",
     label: "Receipts",
     icon: <ReceiptIcon />,
-    badge: "New",
     hint: "Scan and store your receipts, purchases and sales records. Anything you may need for tax time or future reference.",
   },
   {
@@ -265,7 +264,6 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/learn",
     label: "Learn",
     icon: <PlaneIcon />,
-    badge: "New",
     hint: "Bite-sized lessons on how Australian life admin works: tax, super, insurance, health cover, and more.",
   },
   {

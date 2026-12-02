@@ -28,8 +28,8 @@ const Img = ({ src, x, y, size, className = "rounded-xl" }: { src: string; x: nu
 
 const NAV = [
   { t: "Dashboard", i: Home }, { t: "Setup guide", i: Compass }, { t: "The Adulting Life Organiser", i: FolderOpen },
-  { t: "Documents", i: FileText }, { t: "Receipts", i: Receipt, badge: "New" }, { t: "Peace of Mind Planner", i: Heart },
-  { t: "Learn", i: BookOpen, badge: "New" }, { t: "TAL AI", i: Sparkles }, { t: "Tasks", i: CheckSquare },
+  { t: "Documents", i: FileText }, { t: "Receipts", i: Receipt }, { t: "Peace of Mind Planner", i: Heart },
+  { t: "Learn", i: BookOpen }, { t: "TAL AI", i: Sparkles }, { t: "Tasks", i: CheckSquare },
   { t: "Reminders", i: Bell }, { t: "Emergency", i: Siren }, { t: "Settings", i: Settings }, { t: "Subscription", i: CreditCard }, { t: "Maps", i: MapIcon },
 ]
 const L = 272 // left edge of the page content
@@ -44,7 +44,6 @@ function Shell({ children }: { children: ReactNode }) {
         <Box key={n.t} x={12} y={146 + k * 43} w={216} h={38}
           className={`flex items-center gap-3 rounded-xl px-3 text-[13px] ${k === 2 ? "bg-tal-cream-soft font-medium text-tal-plum" : "text-white/85"}`}>
           <n.i className="h-4 w-4 shrink-0" /><span className="flex-1 truncate">{n.t}</span>
-          {n.badge && <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-black">{n.badge}</span>}
         </Box>
       ))}
       <Box x={240} y={0} w={960} h={64} className="border-b border-tal-line bg-tal-cream-soft/95" />
