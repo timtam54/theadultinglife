@@ -89,6 +89,7 @@ export function DailyPlanner({ userDisplayName }: { userDisplayName: string }) {
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fe = useFieldErrors<"title" | "endAt">("planner-event");
+  const clearFieldErrors = fe.clear;
 
   // Pull a wide-enough range for whatever view is showing. Day view uses
   // the current day; week uses that week; month uses that month.
@@ -147,6 +148,7 @@ export function DailyPlanner({ userDisplayName }: { userDisplayName: string }) {
   // Click empty slot / drag on empty area → create.
   const handleSelectSlot = useCallback(
     ({ start, end }: { start: Date; end: Date }) => {
+      clearFieldErrors();
       setEditor({
         mode: "create",
         title: "",
@@ -155,11 +157,12 @@ export function DailyPlanner({ userDisplayName }: { userDisplayName: string }) {
         endAt: end,
       });
     },
-    []
+    [clearFieldErrors]
   );
 
   // Click an existing event → edit.
   const handleSelectEvent = useCallback((ev: CalEvent) => {
+    clearFieldErrors();
     setEditor({
       mode: "edit",
       eventId: ev.id,
@@ -168,7 +171,7 @@ export function DailyPlanner({ userDisplayName }: { userDisplayName: string }) {
       startAt: ev.start,
       endAt: ev.end,
     });
-  }, []);
+  }, [clearFieldErrors]);
 
   // Drag an event to a new time slot.
   const handleEventDrop = useCallback(

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { routeToHelpSlug } from "@/lib/help/route-to-slug";
+import { useFieldErrors, fieldErrorRing, FieldErrorText } from "@/components/FieldErrors";
 
 interface HelpDoc {
   slug: string;
@@ -32,6 +33,7 @@ export function HelpButton({ isAdmin = false }: { isAdmin?: boolean }) {
   const [state, setState] = useState<FetchState>({ kind: "idle" });
   const [edit, setEdit] = useState<EditState>({ kind: "viewing" });
   const [saveError, setSaveError] = useState<string | null>(null);
+  const fe = useFieldErrors<"title" | "body">("help-edit");
   // Track which slugs are known to have no help so we can hide the button
   // (rather than re-fetching and 404ing every time the user visits).
   const missingRef = useRef<Set<string>>(new Set());
@@ -115,19 +117,26 @@ export function HelpButton({ isAdmin = false }: { isAdmin?: boolean }) {
       body: state.doc.bodyMarkdown,
     });
     setSaveError(null);
+    fe.clear();
   };
 
   const cancelEdit = () => {
     setEdit({ kind: "viewing" });
     setSaveError(null);
+    fe.clear();
   };
 
   const saveEdit = async () => {
     if (!slug || (edit.kind !== "editing" && edit.kind !== "saving")) return;
     const title = edit.title.trim();
     const body = edit.body.trim();
-    if (!title || !body) {
-      setSaveError("Title and body are required.");
+    fe.clear();
+    if (!title) {
+      fe.flag("title", "Please add a title.");
+      return;
+    }
+    if (!body) {
+      fe.flag("body", "Please add the help text.");
       return;
     }
     setEdit({ kind: "saving", title, body });
@@ -227,20 +236,25 @@ export function HelpButton({ isAdmin = false }: { isAdmin?: boolean }) {
                   Help
                 </div>
                 {isEditing ? (
+                  <>
                   <input
                     type="text"
                     value={edit.title}
                     disabled={isSaving}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       setEdit({
                         kind: "editing",
                         title: e.target.value,
                         body: edit.body,
-                      })
-                    }
+                      });
+                      fe.clear("title");
+                    }}
+                    id={fe.idFor("title")}
                     aria-label="Help title"
-                    className="mt-0.5 w-full bg-white/40 border border-tal-plum/20 rounded px-2 py-1 font-display text-xl leading-tight text-tal-plum placeholder-tal-plum/50 focus:outline-none focus:ring-2 focus:ring-tal-plum/40"
+                    className={"mt-0.5 w-full bg-white/40 border border-tal-plum/20 rounded px-2 py-1 font-display text-xl leading-tight text-tal-plum placeholder-tal-plum/50 focus:outline-none focus:ring-2 focus:ring-tal-plum/40" + fieldErrorRing(fe.errFor("title"))}
                   />
+                  <FieldErrorText message={fe.errFor("title")} />
+                  </>
                 ) : (
                   <h2
                     id="tal-help-title"
@@ -316,17 +330,20 @@ export function HelpButton({ isAdmin = false }: { isAdmin?: boolean }) {
                   <textarea
                     value={edit.body}
                     disabled={isSaving}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       setEdit({
                         kind: "editing",
                         title: edit.title,
                         body: e.target.value,
-                      })
-                    }
+                      });
+                      fe.clear("body");
+                    }}
+                    id={fe.idFor("body")}
                     aria-label="Help body markdown"
-                    className="w-full min-h-[300px] max-h-[55vh] font-mono text-xs leading-relaxed border border-tal-plum/20 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-tal-plum/40 resize-y"
+                    className={"w-full min-h-[300px] max-h-[55vh] font-mono text-xs leading-relaxed border border-tal-plum/20 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-tal-plum/40 resize-y" + fieldErrorRing(fe.errFor("body"))}
                     placeholder="Markdown supported: ## headings, - bullets, **bold**, *italic*"
                   />
+                  <FieldErrorText message={fe.errFor("body")} />
                   {saveError && (
                     <p className="text-red-700 text-xs">{saveError}</p>
                   )}
