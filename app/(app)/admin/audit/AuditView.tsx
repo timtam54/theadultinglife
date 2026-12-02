@@ -284,7 +284,7 @@ export function AuditView({
   const summaries = useMemo(() => buildSummaries(audits), [audits]);
   // Summary order: most hits (rank) or most recent first. Rank and its medals
   // always follow hits, whichever order the rows are shown in.
-  const [summaryOrder, setSummaryOrder] = useState<"hits" | "recent">("hits");
+  const [summaryOrder, setSummaryOrder] = useState<"hits" | "recent">("recent");
   const rankOf = useMemo(() => new Map(summaries.map((s, i) => [s.username, i])), [summaries]);
   const shownSummaries = useMemo(
     () =>
