@@ -282,6 +282,17 @@ export function AuditView({
   }
 
   const summaries = useMemo(() => buildSummaries(audits), [audits]);
+  // Summary order: most hits (rank) or most recent first. Rank and its medals
+  // always follow hits, whichever order the rows are shown in.
+  const [summaryOrder, setSummaryOrder] = useState<"hits" | "recent">("hits");
+  const rankOf = useMemo(() => new Map(summaries.map((s, i) => [s.username, i])), [summaries]);
+  const shownSummaries = useMemo(
+    () =>
+      summaryOrder === "hits"
+        ? summaries
+        : [...summaries].sort((a, b) => (a.lastAccess < b.lastAccess ? 1 : a.lastAccess > b.lastAccess ? -1 : 0)),
+    [summaries, summaryOrder]
+  );
   const daily = useMemo(() => buildDailyHits(audits), [audits]);
 
   useEffect(() => {
@@ -408,15 +419,37 @@ export function AuditView({
               <thead className="bg-tal-cream-soft border-b border-tal-line text-left">
                 <tr>
                   <th className="px-4 py-3 font-medium">Rank</th>
-                  <th className="px-4 py-3 font-medium">Hits</th>
+                  <th className="px-4 py-3 font-medium" aria-sort={summaryOrder === "hits" ? "descending" : "none"}>
+                    <button
+                      type="button"
+                      onClick={() => setSummaryOrder("hits")}
+                      className={"inline-flex items-center gap-1 hover:underline " + (summaryOrder === "hits" ? "text-tal-plum" : "")}
+                      title="Sort by hits"
+                    >
+                      Hits
+                      {summaryOrder === "hits" && <span aria-hidden>↓</span>}
+                    </button>
+                  </th>
                   <th className="px-4 py-3 font-medium">User</th>
                   <th className="px-4 py-3 font-medium">Top page</th>
                   <th className="px-4 py-3 font-medium">Platform</th>
-                  <th className="px-4 py-3 font-medium">Last access</th>
+                  <th className="px-4 py-3 font-medium" aria-sort={summaryOrder === "recent" ? "descending" : "none"}>
+                    <button
+                      type="button"
+                      onClick={() => setSummaryOrder("recent")}
+                      className={"inline-flex items-center gap-1 hover:underline " + (summaryOrder === "recent" ? "text-tal-plum" : "")}
+                      title="Sort by last access"
+                    >
+                      Last access
+                      {summaryOrder === "recent" && <span aria-hidden>↓</span>}
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {summaries.map((s, i) => (
+                {shownSummaries.map((s) => {
+                  const i = rankOf.get(s.username) ?? 0;
+                  return (
                   <tr
                     key={s.username}
                     className="border-b border-tal-line last:border-0"
@@ -461,7 +494,8 @@ export function AuditView({
                       {fmt(s.lastAccess)}
                     </td>
                   </tr>
-                ))}
+                );
+                })}
                 {summaries.length === 0 && (
                   <tr>
                     <td
