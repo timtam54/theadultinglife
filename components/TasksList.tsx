@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { TaskRow } from "@/lib/db/types";
 import { truncateForRow } from "@/lib/ui/truncate";
 import { confirmDialog } from "@/components/confirm-dialog";
+import { FieldErrorText, fieldErrorRing, useFieldErrors } from "@/components/FieldErrors";
 
 interface RecordOption {
   id: string;
@@ -27,6 +28,7 @@ export function TasksList({
   const [dueDate, setDueDate] = useState("");
   const [recordId, setRecordId] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const fe = useFieldErrors<"title">("task");
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<"open" | "all">("open");
   const [, startRefresh] = useTransition();
@@ -39,8 +41,9 @@ export function TasksList({
   async function addTask(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    fe.clear();
     if (!title.trim()) {
-      setError("Give it a title.");
+      fe.flag("title", "Say what you need to do.");
       return;
     }
     setSaving(true);
@@ -149,18 +152,22 @@ export function TasksList({
           onSubmit={addTask}
           className="rounded-2xl border border-tal-line bg-white p-4 space-y-3"
         >
-          <div>
+          <div id={fe.idFor("title")}>
             <label className="block text-xs text-tal-plum-soft mb-1">
               What do you need to do?
             </label>
             <input
               type="text"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                fe.clear("title");
+              }}
               placeholder="e.g. Renew rego, book dentist, upload Sam's report card"
-              className="w-full h-10 rounded-lg border border-tal-line px-3 bg-white text-sm"
+              className={"w-full h-10 rounded-lg border border-tal-line px-3 bg-white text-sm" + fieldErrorRing(fe.errFor("title"))}
               autoFocus
             />
+            <FieldErrorText message={fe.errFor("title")} />
           </div>
           <div className="flex flex-wrap gap-3">
             <div>

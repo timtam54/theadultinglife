@@ -103,6 +103,23 @@ const COL_START: Record<number, string> = {
   12: "md:col-start-12",
 };
 
+/** DOM id of a question's field on the page (for "go to this field"). */
+const fieldDomId = (questionId: string) => `pf-field-${questionId}`;
+
+function isEmptyRequired(q: PageQuestionRow, value: string | null | undefined): boolean {
+  return q.required && (value === null || value === undefined || String(value).trim() === "");
+}
+
+/** Scrolls to a field and puts the cursor in it. */
+function goToField(questionId: string) {
+  requestAnimationFrame(() => {
+    const el = document.getElementById(fieldDomId(questionId));
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.querySelector<HTMLElement>("input:not([type=hidden]), textarea, select")?.focus({ preventScroll: true });
+  });
+}
+
 /**
  * Places a form's fields on the 12-column grid. Each field keeps its row
  * (row_order) and left-to-right order, but the layout is worked out here
@@ -366,6 +383,10 @@ function SingleForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // After a save (or a click on a name in the "still empty" box), outline the
+  // required fields that are still empty, with a note at each one. Saving
+  // isn't blocked — an incomplete folder just doesn't show as complete.
+  const [showMissing, setShowMissing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   // When set, skip the "what to do" modal and run this intent directly.
@@ -585,6 +606,7 @@ function SingleForm({
     e.preventDefault();
     setError(null);
     setSaved(false);
+    setShowMissing(true);
     setSaving(true);
     try {
       const res = await fetch(`/api/page-form/${encodeURIComponent(group)}`, {
@@ -815,9 +837,17 @@ function SingleForm({
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {missing.map((q) => (
                     <li key={q.id}>
-                      <span className="inline-block text-[11px] px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-900">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMissing(true);
+                          goToField(q.id);
+                        }}
+                        title="Go to this field"
+                        className="inline-block text-[11px] px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 underline-offset-2 hover:underline"
+                      >
                         {q.label}
-                      </span>
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -831,8 +861,13 @@ function SingleForm({
         <div className="grid grid-cols-12 gap-4">
           {layoutFields(questions.filter((q) => isVisible(q, answers))).map(({ q, cls }) => {
             const isMirrorPrefilled = prefilledFromMirror.has(q.id);
+            const flagMissing = showMissing && isEmptyRequired(q, answers[q.id]);
             return (
-              <div key={q.id} className={cls}>
+              <div
+                key={q.id}
+                id={fieldDomId(q.id)}
+                className={cls + (flagMissing ? " rounded-xl border-2 border-amber-400 bg-amber-50/60 p-2 -m-2" : "")}
+              >
                 <label className="block text-xs uppercase tracking-wider text-tal-plum-soft mb-1">
                   {q.label}
                   {q.required && <span className="text-red-500">*</span>}
@@ -873,6 +908,11 @@ function SingleForm({
                 )}
                 {q.hint && (
                   <div className="text-xs text-tal-plum-soft mt-1">{q.hint}</div>
+                )}
+                {flagMissing && (
+                  <div role="status" className="mt-1.5 text-sm font-medium text-amber-900">
+                    Required — fill this in so the folder shows as complete.
+                  </div>
                 )}
               </div>
             );
@@ -1287,6 +1327,9 @@ type InstanceState = {
   saved: boolean;
   error: string | null;
   isNew: boolean;
+  /** Set once the entry has been saved: required fields still empty are
+   *  outlined with a note (saving isn't blocked). */
+  showMissing?: boolean;
   /** Fields the AI scan returned that don't map to any existing question.
    *  Shown to admins as "add these fields to the form" proposals. Cleared
    *  when the entry is saved or the admin dismisses them. */
@@ -1615,7 +1658,7 @@ function RepeaterForm({
     if (!inst) return;
     setInstances((prev) =>
       prev.map((it, i) =>
-        i === index ? { ...it, saving: true, error: null, saved: false } : it
+        i === index ? { ...it, saving: true, error: null, saved: false, showMissing: true } : it
       )
     );
     try {
@@ -2193,7 +2236,15 @@ function RepeaterForm({
 
               <div className="grid grid-cols-12 gap-4">
                 {layoutFields(questions.filter((q) => isVisible(q, inst.answers))).map(({ q, cls }) => (
-                  <div key={q.id} className={cls}>
+                  <div
+                    key={q.id}
+                    className={
+                      cls +
+                      (inst.showMissing && isEmptyRequired(q, inst.answers[q.id])
+                        ? " rounded-xl border-2 border-amber-400 bg-amber-50/60 p-2 -m-2"
+                        : "")
+                    }
+                  >
                     <label className="block text-xs uppercase tracking-wider text-tal-plum-soft mb-1">
                       {q.label}
                       {q.required && <span className="text-red-500">*</span>}
@@ -2244,6 +2295,11 @@ function RepeaterForm({
                     {q.hint && (
                       <div className="text-xs text-tal-plum-soft mt-1">
                         {q.hint}
+                      </div>
+                    )}
+                    {inst.showMissing && isEmptyRequired(q, inst.answers[q.id]) && (
+                      <div role="status" className="mt-1.5 text-sm font-medium text-amber-900">
+                        Required — fill this in so this entry is complete.
                       </div>
                     )}
                   </div>

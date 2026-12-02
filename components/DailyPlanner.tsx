@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PlannerEventRow } from "@/lib/db/types";
+import { FieldErrorText, fieldErrorRing, useFieldErrors } from "@/components/FieldErrors";
 import { Calendar, dateFnsLocalizer, Views, type View } from "react-big-calendar";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 import withDragAndDrop from "react-big-calendar/lib/addons/dragAndDrop";
@@ -87,6 +88,7 @@ export function DailyPlanner({ userDisplayName }: { userDisplayName: string }) {
   const [loading, setLoading] = useState(false);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const fe = useFieldErrors<"title" | "endAt">("planner-event");
 
   // Pull a wide-enough range for whatever view is showing. Day view uses
   // the current day; week uses that week; month uses that month.
@@ -213,12 +215,13 @@ export function DailyPlanner({ userDisplayName }: { userDisplayName: string }) {
   async function save() {
     if (!editor) return;
     const title = editor.title.trim();
+    fe.clear();
     if (!title) {
-      setError("Give the event a title.");
+      fe.flag("title", "Give the event a title.");
       return;
     }
     if (editor.endAt.getTime() <= editor.startAt.getTime()) {
-      setError("End must be after start.");
+      fe.flag("endAt", "The end needs to be after the start.");
       return;
     }
     setError(null);
@@ -360,17 +363,19 @@ export function DailyPlanner({ userDisplayName }: { userDisplayName: string }) {
               {editor.mode === "create" ? "New event" : "Edit event"}
             </h2>
 
-            <label className="block mb-3">
+            <label id={fe.idFor("title")} className="block mb-3">
               <span className="text-xs text-tal-plum-soft">Title</span>
               <input
                 autoFocus
                 value={editor.title}
-                onChange={(e) =>
-                  setEditor({ ...editor, title: e.target.value })
-                }
-                className="mt-1 w-full h-10 rounded-lg border border-tal-line px-3 text-sm"
+                onChange={(e) => {
+                  setEditor({ ...editor, title: e.target.value });
+                  fe.clear("title");
+                }}
+                className={"mt-1 w-full h-10 rounded-lg border border-tal-line px-3 text-sm" + fieldErrorRing(fe.errFor("title"))}
                 placeholder="e.g. School run"
               />
+              <FieldErrorText message={fe.errFor("title")} />
             </label>
 
             <div className="grid grid-cols-2 gap-3 mb-3">
@@ -379,22 +384,25 @@ export function DailyPlanner({ userDisplayName }: { userDisplayName: string }) {
                 <input
                   type="datetime-local"
                   value={toLocalInput(editor.startAt)}
-                  onChange={(e) =>
-                    setEditor({ ...editor, startAt: fromLocalInput(e.target.value) })
-                  }
+                  onChange={(e) => {
+                    setEditor({ ...editor, startAt: fromLocalInput(e.target.value) });
+                    fe.clear("endAt");
+                  }}
                   className="mt-1 w-full h-10 rounded-lg border border-tal-line px-3 text-sm"
                 />
               </label>
-              <label className="block">
+              <label id={fe.idFor("endAt")} className="block">
                 <span className="text-xs text-tal-plum-soft">End</span>
                 <input
                   type="datetime-local"
                   value={toLocalInput(editor.endAt)}
-                  onChange={(e) =>
-                    setEditor({ ...editor, endAt: fromLocalInput(e.target.value) })
-                  }
-                  className="mt-1 w-full h-10 rounded-lg border border-tal-line px-3 text-sm"
+                  onChange={(e) => {
+                    setEditor({ ...editor, endAt: fromLocalInput(e.target.value) });
+                    fe.clear("endAt");
+                  }}
+                  className={"mt-1 w-full h-10 rounded-lg border border-tal-line px-3 text-sm" + fieldErrorRing(fe.errFor("endAt"))}
                 />
+                <FieldErrorText message={fe.errFor("endAt")} />
               </label>
             </div>
 

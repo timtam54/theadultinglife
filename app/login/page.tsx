@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BrandLogo } from "@/components/BrandLogo";
 import { usePublicAudit } from "@/hooks/usePublicAudit";
+import { useFieldErrors, fieldErrorRing, FieldErrorText } from "@/components/FieldErrors";
 
 type Mode = "oauth" | "email" | "check-email" | "provider-conflict";
 type Provider = "google" | "microsoft" | "apple";
@@ -88,6 +89,7 @@ function LoginInner() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const fe = useFieldErrors<"email">("login");
   const [submitting, setSubmitting] = useState(false);
   const [conflictProvider, setConflictProvider] = useState<Provider | null>(null);
 
@@ -103,6 +105,7 @@ function LoginInner() {
   async function handleEmailSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setFormError(null);
+    fe.clear();
     setSubmitting(true);
     try {
       if (!password) {
@@ -146,6 +149,7 @@ function LoginInner() {
 
   async function sendSetupEmail(kind: "setup" | "forgot") {
     setFormError(null);
+    fe.clear();
     setSubmitting(true);
     try {
       const res = await fetch("/api/auth/password/request", {
@@ -170,7 +174,7 @@ function LoginInner() {
         setFormError("Too many attempts. Please wait a minute and try again.");
         return;
       }
-      setFormError("Please enter a valid email address.");
+      fe.flag("email", "Please enter a valid email address.");
     } catch {
       setFormError("Something went wrong. Please try again.");
     } finally {
@@ -411,7 +415,7 @@ function LoginInner() {
 
               {mode === "email" && (
                 <form onSubmit={handleEmailSubmit} className="space-y-4">
-                  <div>
+                  <div id={fe.idFor("email")}>
                     <label htmlFor="email" className="block text-sm mb-1 text-tal-plum-dark">
                       Email
                     </label>
@@ -421,9 +425,13 @@ function LoginInner() {
                       required
                       autoFocus
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full h-11 rounded-xl border border-tal-line px-3 focus:outline-none focus:ring-2 focus:ring-tal-plum/40"
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        fe.clear("email");
+                      }}
+                      className={"w-full h-11 rounded-xl border border-tal-line px-3 focus:outline-none focus:ring-2 focus:ring-tal-plum/40" + fieldErrorRing(fe.errFor("email"))}
                     />
+                    <FieldErrorText message={fe.errFor("email")} />
                   </div>
                   <div>
                     <label htmlFor="password" className="block text-sm mb-1 text-tal-plum-dark">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { RECEIPT_CATEGORIES } from "@/lib/services/receipt-scan";
 import type { ReceiptRow, ReceiptStatus } from "@/lib/db/receipts";
+import { FieldErrorText, fieldErrorRing, useFieldErrors } from "@/components/FieldErrors";
 
 interface Props {
   receipt: ReceiptRow;
@@ -60,6 +61,7 @@ export function EditReceiptModal({ receipt, onClose, onSaved }: Props) {
   const [form, setForm] = useState<FormState>(() => toForm(receipt));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fe = useFieldErrors<CheckedField>("edit-receipt");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,24 +73,26 @@ export function EditReceiptModal({ receipt, onClose, onSaved }: Props) {
 
   function set<K extends keyof FormState>(k: K, v: FormState[K]) {
     setForm((prev) => ({ ...prev, [k]: v }));
+    if ((CHECKED_FIELDS as readonly string[]).includes(k)) fe.clear(k as CheckedField);
   }
 
   async function save() {
     setError(null);
+    fe.clear();
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(form.receiptDate)) {
-      setError("Date must be in YYYY-MM-DD format.");
+      fe.flag("receiptDate", "Please enter the receipt date.");
       return;
     }
     const amountNum = Number(form.amount);
     if (!Number.isFinite(amountNum) || amountNum === 0) {
-      setError("Amount is required.");
+      fe.flag("amount", "Please enter the amount.");
       return;
     }
     const signedAmount = form.isRefund ? -Math.abs(amountNum) : Math.abs(amountNum);
     const gstNum = form.gstAmount === "" ? null : Number(form.gstAmount);
     if (gstNum !== null && !Number.isFinite(gstNum)) {
-      setError("GST amount must be a number.");
+      fe.flag("gstAmount", "GST amount needs to be a number, e.g. 15.93.");
       return;
     }
     const workPctNum =
@@ -97,7 +101,7 @@ export function EditReceiptModal({ receipt, onClose, onSaved }: Props) {
       workPctNum !== null &&
       (!Number.isFinite(workPctNum) || workPctNum < 0 || workPctNum > 100)
     ) {
-      setError("Work-related % must be between 0 and 100.");
+      fe.flag("workRelatedPercent", "Work-related % needs to be between 0 and 100.");
       return;
     }
 
@@ -173,16 +177,16 @@ export function EditReceiptModal({ receipt, onClose, onSaved }: Props) {
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Date">
+          <Field label="Date" id={fe.idFor("receiptDate")} error={fe.errFor("receiptDate")}>
             <input
               type="date"
               value={form.receiptDate}
               onChange={(e) => set("receiptDate", e.target.value)}
-              className={inputCls}
+              className={inputCls + fieldErrorRing(fe.errFor("receiptDate"))}
             />
           </Field>
 
-          <Field label="Amount (incl. GST)">
+          <Field label="Amount (incl. GST)" id={fe.idFor("amount")} error={fe.errFor("amount")}>
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 {form.isRefund && (
@@ -199,7 +203,7 @@ export function EditReceiptModal({ receipt, onClose, onSaved }: Props) {
                   min="0"
                   value={form.amount}
                   onChange={(e) => set("amount", e.target.value)}
-                  className={`${inputCls} ${form.isRefund ? "pl-5 text-rose-700" : ""}`}
+                  className={`${inputCls} ${form.isRefund ? "pl-5 text-rose-700" : ""}${fieldErrorRing(fe.errFor("amount"))}`}
                   placeholder="0.00"
                 />
               </div>
@@ -266,14 +270,14 @@ export function EditReceiptModal({ receipt, onClose, onSaved }: Props) {
             />
           </Field>
 
-          <Field label="GST amount">
+          <Field label="GST amount" id={fe.idFor("gstAmount")} error={fe.errFor("gstAmount")}>
             <input
               type="number"
               step="0.01"
               min="0"
               value={form.gstAmount}
               onChange={(e) => set("gstAmount", e.target.value)}
-              className={inputCls}
+              className={inputCls + fieldErrorRing(fe.errFor("gstAmount"))}
             />
           </Field>
 
@@ -303,14 +307,14 @@ export function EditReceiptModal({ receipt, onClose, onSaved }: Props) {
             />
           </Field>
 
-          <Field label="Work-related %">
+          <Field label="Work-related %" id={fe.idFor("workRelatedPercent")} error={fe.errFor("workRelatedPercent")}>
             <input
               type="number"
               min="0"
               max="100"
               value={form.workRelatedPercent}
               onChange={(e) => set("workRelatedPercent", e.target.value)}
-              className={inputCls}
+              className={inputCls + fieldErrorRing(fe.errFor("workRelatedPercent"))}
               placeholder="0–100"
             />
           </Field>
@@ -388,21 +392,36 @@ export function EditReceiptModal({ receipt, onClose, onSaved }: Props) {
   );
 }
 
+// Fields checked before saving — their messages show at the field.
+const CHECKED_FIELDS = ["receiptDate", "amount", "gstAmount", "workRelatedPercent"] as const;
+type CheckedField = (typeof CHECKED_FIELDS)[number];
+
 function Field({
   label,
   children,
   className,
+  id,
+  error,
 }: {
   label: string;
   children: React.ReactNode;
   className?: string;
+  id?: string;
+  /** Shown under the field when it's missing or invalid. */
+  error?: string;
 }) {
   return (
-    <label className={"block " + (className ?? "")}>
-      <span className="block text-[10px] uppercase tracking-widest text-tal-plum-soft mb-1 font-medium">
+    <label id={id} className={"block " + (className ?? "")}>
+      <span
+        className={
+          "block text-[10px] uppercase tracking-widest mb-1 font-medium " +
+          (error ? "text-red-700" : "text-tal-plum-soft")
+        }
+      >
         {label}
       </span>
       {children}
+      <FieldErrorText message={error} />
     </label>
   );
 }

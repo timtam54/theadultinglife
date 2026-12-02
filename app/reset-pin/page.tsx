@@ -4,6 +4,7 @@
 // the person choose a new 4-digit app PIN (entered twice).
 
 import { Suspense, useEffect, useState } from "react";
+import { useFieldErrors, fieldErrorRing, FieldErrorText } from "@/components/FieldErrors";
 import { useSearchParams } from "next/navigation";
 import { BrandLogo } from "@/components/BrandLogo";
 
@@ -19,6 +20,7 @@ function ResetPinInner() {
   const [pin, setPin] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const fe = useFieldErrors<"pin" | "confirm">("reset-pin");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -36,12 +38,13 @@ function ResetPinInner() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    fe.clear();
     if (!/^\d{4}$/.test(pin)) {
-      setError("Your PIN must be exactly 4 digits.");
+      fe.flag("pin", "Your PIN must be exactly 4 digits.");
       return;
     }
     if (pin !== confirm) {
-      setError("The two PINs don't match.");
+      fe.flag("confirm", "The two PINs don't match.");
       return;
     }
     setSubmitting(true);
@@ -128,7 +131,7 @@ function ResetPinInner() {
               <h2 className="font-display text-xl font-semibold text-tal-plum text-center">
                 Choose a new PIN
               </h2>
-              <div>
+              <div id={fe.idFor("pin")}>
                 <label htmlFor="pin" className="block text-sm mb-1">
                   New 4-digit PIN
                 </label>
@@ -139,11 +142,15 @@ function ResetPinInner() {
                   autoComplete="off"
                   required
                   value={pin}
-                  onChange={(e) => setPin(digitsOnly(e.target.value))}
-                  className={inputClass}
+                  onChange={(e) => {
+                    setPin(digitsOnly(e.target.value));
+                    fe.clear("pin");
+                  }}
+                  className={inputClass + fieldErrorRing(fe.errFor("pin"))}
                 />
+                <FieldErrorText message={fe.errFor("pin")} />
               </div>
-              <div>
+              <div id={fe.idFor("confirm")}>
                 <label htmlFor="confirm" className="block text-sm mb-1">
                   Confirm PIN
                 </label>
@@ -154,9 +161,13 @@ function ResetPinInner() {
                   autoComplete="off"
                   required
                   value={confirm}
-                  onChange={(e) => setConfirm(digitsOnly(e.target.value))}
-                  className={inputClass}
+                  onChange={(e) => {
+                    setConfirm(digitsOnly(e.target.value));
+                    fe.clear("confirm");
+                  }}
+                  className={inputClass + fieldErrorRing(fe.errFor("confirm"))}
                 />
+                <FieldErrorText message={fe.errFor("confirm")} />
               </div>
 
               {error && (

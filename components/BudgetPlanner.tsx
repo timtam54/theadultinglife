@@ -24,6 +24,7 @@ import {
   type Repeats,
 } from "@/lib/budget";
 import { PdfActions } from "@/components/PdfActions";
+import { FieldErrorText, fieldErrorRing, useFieldErrors } from "@/components/FieldErrors";
 
 /*
  * "Money & Me" budget for admin.budgets, following Donna's simple budget
@@ -839,13 +840,14 @@ function NewBudgetForm({
   const [mode, setMode] = useState<"copy" | "fresh">(copyFrom ? "copy" : "fresh");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fe = useFieldErrors<"name">("new-budget");
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        // Shown here: the page's usual status line isn't visible on this form.
+        fe.clear();
         if (!name.trim()) {
-          setError("Give your new budget a name first — e.g. Christmas 2026.");
+          fe.flag("name", "Give your new budget a name first — e.g. Christmas 2026.");
           return;
         }
         setError(null);
@@ -868,19 +870,21 @@ function NewBudgetForm({
             : "Give it a name — e.g. Christmas 2026, or the financial year. You can have as many budgets as you like; your others stay where they are, and you don't need to archive anything."}
         </p>
       </div>
-      <label className="block max-w-sm">
+      <label className="block max-w-sm" id={fe.idFor("name")}>
         <span className="block text-sm text-tal-plum mb-1.5">Budget name</span>
         <input
           value={name}
           onChange={(e) => {
             setName(e.target.value);
             setError(null);
+            fe.clear("name");
           }}
           maxLength={100}
           autoFocus={!first}
           placeholder="Type a name, e.g. Christmas 2026"
-          className="w-full h-10 rounded-xl border border-tal-line bg-white px-3 text-sm text-tal-plum"
+          className={"w-full h-10 rounded-xl border border-tal-line bg-white px-3 text-sm text-tal-plum" + fieldErrorRing(fe.errFor("name"))}
         />
+        <FieldErrorText message={fe.errFor("name")} />
       </label>
       {copyFrom && (
         <fieldset className="space-y-2">

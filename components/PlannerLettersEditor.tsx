@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { PlannerLetterRow } from "@/lib/db/planner-letters";
 import { ShareButton } from "@/components/ShareButton";
 import { confirmDialog } from "@/components/confirm-dialog";
+import { FieldErrorText, fieldErrorRing, useFieldErrors } from "@/components/FieldErrors";
 
 interface Props {
   initialLetters: PlannerLetterRow[];
@@ -19,12 +20,14 @@ export function PlannerLettersEditor({ initialLetters }: Props) {
   const [saving, setSaving] = useState(false);
   const [busyDelete, setBusyDelete] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const fe = useFieldErrors<"recipient">("letter");
 
   function openAdd() {
     setMode({ kind: "add" });
     setRecipient("");
     setBody("");
     setError(null);
+    fe.clear();
   }
 
   function openEdit(letter: PlannerLetterRow) {
@@ -37,12 +40,14 @@ export function PlannerLettersEditor({ initialLetters }: Props) {
   function closeForm() {
     setMode({ kind: "list" });
     setError(null);
+    fe.clear();
   }
 
   async function save() {
     setError(null);
+    fe.clear();
     if (!recipient.trim() && !body.trim()) {
-      setError("Add a recipient or some text before saving.");
+      fe.flag("recipient", "Add who the letter is to, or write some of it, before saving.");
       return;
     }
     setSaving(true);
@@ -113,15 +118,19 @@ export function PlannerLettersEditor({ initialLetters }: Props) {
           <div className="text-[10px] uppercase tracking-widest text-tal-plum-soft mb-3 font-medium">
             {mode.kind === "edit" ? "Edit letter" : "New letter"}
           </div>
-          <label className="block mb-4">
+          <label className="block mb-4" id={fe.idFor("recipient")}>
             <span className="block text-sm text-tal-plum-soft mb-1">Dear</span>
             <input
               type="text"
               value={recipient}
-              onChange={(e) => setRecipient(e.target.value)}
+              onChange={(e) => {
+                setRecipient(e.target.value);
+                fe.clear("recipient");
+              }}
               placeholder="e.g. Sarah, Mum, My children"
-              className="w-full h-11 rounded-xl border border-tal-line px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-tal-plum/40"
+              className={"w-full h-11 rounded-xl border border-tal-line px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-tal-plum/40" + fieldErrorRing(fe.errFor("recipient"))}
             />
+            <FieldErrorText message={fe.errFor("recipient")} />
           </label>
           <label className="block">
             <span className="block text-sm text-tal-plum-soft mb-1">
@@ -129,7 +138,10 @@ export function PlannerLettersEditor({ initialLetters }: Props) {
             </span>
             <textarea
               value={body}
-              onChange={(e) => setBody(e.target.value)}
+              onChange={(e) => {
+                setBody(e.target.value);
+                fe.clear("recipient");
+              }}
               rows={16}
               className="w-full rounded-xl border border-tal-line px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-tal-plum/40 font-serif"
             />

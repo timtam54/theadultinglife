@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
+import { FieldErrorText, fieldErrorRing, useFieldErrors } from "@/components/FieldErrors";
 
 interface AvailableSubcategory {
   id: string;
@@ -28,6 +29,7 @@ export function NewFolderFormPicker({
   const [subcategoryId, setSubcategoryId] = useState("");
   const [pageGroup, setPageGroup] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const fe = useFieldErrors<"folder">("new-folder-form");
   const [pending, startTransition] = useTransition();
 
   const suggestedGroup = useMemo(() => {
@@ -39,8 +41,9 @@ export function NewFolderFormPicker({
 
   function submit() {
     setError(null);
+    fe.clear();
     if (!subcategoryId) {
-      setError("Pick a folder first.");
+      fe.flag("folder", "Pick a folder first.");
       return;
     }
     startTransition(async () => {
@@ -68,12 +71,15 @@ export function NewFolderFormPicker({
 
   return (
     <div className="space-y-4">
-      <label className="block">
+      <label className="block" id={fe.idFor("folder")}>
         <span className="text-sm text-tal-plum-soft">Folder</span>
         <select
           value={subcategoryId}
-          onChange={(e) => setSubcategoryId(e.target.value)}
-          className="mt-1 w-full h-10 rounded-lg border border-tal-line px-3 bg-white text-sm"
+          onChange={(e) => {
+            setSubcategoryId(e.target.value);
+            fe.clear("folder");
+          }}
+          className={"mt-1 w-full h-10 rounded-lg border border-tal-line px-3 bg-white text-sm" + fieldErrorRing(fe.errFor("folder"))}
         >
           <option value="">Choose a folder…</option>
           {available.map((s) => (
@@ -82,6 +88,7 @@ export function NewFolderFormPicker({
             </option>
           ))}
         </select>
+        <FieldErrorText message={fe.errFor("folder")} />
       </label>
 
       <label className="block">

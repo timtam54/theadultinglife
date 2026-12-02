@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import { useFieldErrors, fieldErrorRing, FieldErrorText } from "@/components/FieldErrors";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BrandLogo } from "@/components/BrandLogo";
 import { usePublicAudit } from "@/hooks/usePublicAudit";
@@ -18,6 +19,7 @@ function SetPasswordInner() {
   const [name, setName] = useState("");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fe = useFieldErrors<"confirm" | "age">("set-password");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -47,12 +49,13 @@ function SetPasswordInner() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    if (!ageConfirmed) {
-      setError("Please confirm you are 18 years of age or older to continue.");
+    fe.clear();
+    if (password !== confirm) {
+      fe.flag("confirm", "These don't match. Please type the same thing in both boxes.");
       return;
     }
-    if (password !== confirm) {
-      setError("Passwords don't match.");
+    if (!ageConfirmed) {
+      fe.flag("age", "Please confirm you are 18 years of age or older to continue.");
       return;
     }
     setSubmitting(true);
@@ -153,7 +156,7 @@ function SetPasswordInner() {
                   At least 10 characters, letters and numbers.
                 </p>
               </div>
-              <div>
+              <div id={fe.idFor("confirm")}>
                 <label htmlFor="confirm" className="block text-sm mb-1">
                   Confirm password
                 </label>
@@ -163,18 +166,23 @@ function SetPasswordInner() {
                   required
                   minLength={10}
                   value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  className="w-full h-11 rounded-xl border border-tal-line px-3 focus:outline-none focus:ring-2 focus:ring-tal-plum/40"
+                  onChange={(e) => {
+                    setConfirm(e.target.value);
+                    fe.clear("confirm");
+                  }}
+                  className={"w-full h-11 rounded-xl border border-tal-line px-3 focus:outline-none focus:ring-2 focus:ring-tal-plum/40" + fieldErrorRing(fe.errFor("confirm"))}
                 />
+                <FieldErrorText message={fe.errFor("confirm")} />
               </div>
 
+              <div id={fe.idFor("age")} className={fe.errFor("age") ? "rounded-xl border p-2 -m-2" + fieldErrorRing(fe.errFor("age")) : ""}>
               <label className="flex items-start gap-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={ageConfirmed}
                   onChange={(e) => {
                     setAgeConfirmed(e.target.checked);
-                    if (e.target.checked) setError(null);
+                    if (e.target.checked) fe.clear("age");
                   }}
                   className="mt-0.5 h-5 w-5 rounded border-tal-line text-tal-plum focus:ring-tal-plum/40"
                 />
@@ -182,6 +190,8 @@ function SetPasswordInner() {
                   I confirm that I am 18 years of age or older.
                 </span>
               </label>
+              <FieldErrorText message={fe.errFor("age")} />
+              </div>
 
               {error && (
                 <div className="p-3 text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl">

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { SmartTextarea } from "@/components/SmartTextarea";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import type { Recurrence } from "@/lib/db/types";
+import { FieldErrorText, fieldErrorRing, useFieldErrors } from "@/components/FieldErrors";
 
 interface RecordOption {
   id: string;
@@ -24,6 +25,7 @@ export function CustomReminderForm({
   const [recurrence, setRecurrence] = useState<Recurrence | "">("");
   const [recordId, setRecordId] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const fe = useFieldErrors<"title" | "dueDate">("custom-reminder");
   const [submitting, setSubmitting] = useState(false);
   const isDirty = !!(title || dueDate || notes || recurrence || recordId);
   const { markSaved } = useUnsavedChangesGuard(isDirty);
@@ -31,8 +33,13 @@ export function CustomReminderForm({
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    if (!title.trim() || !dueDate) {
-      setError("Give it a title and a date.");
+    fe.clear();
+    if (!title.trim()) {
+      fe.flag("title", "Give the reminder a title.");
+      return;
+    }
+    if (!dueDate) {
+      fe.flag("dueDate", "Choose the date it's due.");
       return;
     }
     setSubmitting(true);
@@ -62,28 +69,36 @@ export function CustomReminderForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 max-w-xl">
-      <div>
+    <form onSubmit={handleSubmit} noValidate className="space-y-5 max-w-xl">
+      <div id={fe.idFor("title")}>
         <label className="block text-sm mb-1">Title</label>
         <input
           type="text"
           required
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            fe.clear("title");
+          }}
           placeholder="e.g. Car service, Book flu jab, Renew visa"
-          className="w-full h-11 rounded-xl border border-tal-line px-3 bg-white"
+          className={"w-full h-11 rounded-xl border border-tal-line px-3 bg-white" + fieldErrorRing(fe.errFor("title"))}
         />
+        <FieldErrorText message={fe.errFor("title")} />
       </div>
 
-      <div>
+      <div id={fe.idFor("dueDate")}>
         <label className="block text-sm mb-1">Due date</label>
         <input
           type="date"
           required
           value={dueDate}
-          onChange={(e) => setDueDate(e.target.value)}
-          className="h-11 rounded-xl border border-tal-line px-3 bg-white"
+          onChange={(e) => {
+            setDueDate(e.target.value);
+            fe.clear("dueDate");
+          }}
+          className={"h-11 rounded-xl border border-tal-line px-3 bg-white" + fieldErrorRing(fe.errFor("dueDate"))}
         />
+        <FieldErrorText message={fe.errFor("dueDate")} />
       </div>
 
       <div>

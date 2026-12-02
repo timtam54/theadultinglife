@@ -9,6 +9,7 @@ import { SmartTextarea } from "@/components/SmartTextarea";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { AiConsentGate } from "@/components/AiConsentGate";
 import { AiDisclaimer } from "@/components/AiDisclaimer";
+import { FieldErrorText, fieldErrorRing, useFieldErrors } from "@/components/FieldErrors";
 import { useAiConsent } from "@/hooks/useAiConsent";
 import { confirmDialog } from "@/components/confirm-dialog";
 
@@ -110,6 +111,7 @@ export function RecordEditor({
   }
   const activeSubcategoryId = subcategoryId ?? initial?.subcategoryId ?? null;
   const [error, setError] = useState<string | null>(null);
+  const fe = useFieldErrors<"scan">("record");
   const [submitting, setSubmitting] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
@@ -130,8 +132,9 @@ export function RecordEditor({
   const consent = useAiConsent();
 
   async function handleScanFile(file: File) {
+    fe.clear();
     if (!subcategoryId) {
-      setError("Pick a folder before scanning.");
+      fe.flag("scan", "Pick a folder before scanning.");
       return;
     }
     const ok = await consent.requestConsent("scan-document");
@@ -300,7 +303,10 @@ export function RecordEditor({
       {/* Not shown when this screen was opened from a document that's
           already been read (AI Data Capture) — it would scan twice. */}
       {enableScan && mode === "create" && !sourceFileId && (
-        <div className="rounded-2xl border border-tal-line bg-tal-cream-soft p-4">
+        <div
+          id={fe.idFor("scan")}
+          className={"rounded-2xl border border-tal-line bg-tal-cream-soft p-4" + fieldErrorRing(fe.errFor("scan"))}
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="font-display text-tal-plum">
@@ -331,6 +337,7 @@ export function RecordEditor({
               }}
             />
           </div>
+          <FieldErrorText message={fe.errFor("scan")} />
           {scanNotice && (
             <div className="mt-3 text-sm text-tal-plum">{scanNotice}</div>
           )}

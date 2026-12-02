@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { PlannerApologyRow } from "@/lib/db/planner-apologies";
 import { ShareButton } from "@/components/ShareButton";
 import { confirmDialog } from "@/components/confirm-dialog";
+import { FieldErrorText, fieldErrorRing, useFieldErrors } from "@/components/FieldErrors";
 
 interface Props {
   initialApologies: PlannerApologyRow[];
@@ -23,12 +24,14 @@ export function PlannerApologiesEditor({ initialApologies }: Props) {
   const [saving, setSaving] = useState(false);
   const [busyDelete, setBusyDelete] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const fe = useFieldErrors<"recipient">("apology");
 
   function openAdd() {
     setMode({ kind: "add" });
     setRecipient("");
     setBody("");
     setError(null);
+    fe.clear();
   }
   function openEdit(row: PlannerApologyRow) {
     setMode({ kind: "edit", id: row.id });
@@ -39,12 +42,14 @@ export function PlannerApologiesEditor({ initialApologies }: Props) {
   function closeForm() {
     setMode({ kind: "list" });
     setError(null);
+    fe.clear();
   }
 
   async function save() {
     setError(null);
+    fe.clear();
     if (!recipient.trim() && !body.trim()) {
-      setError("Add a name or some text before saving.");
+      fe.flag("recipient", "Add who this is to, or write some of it, before saving.");
       return;
     }
     setSaving(true);
@@ -111,21 +116,28 @@ export function PlannerApologiesEditor({ initialApologies }: Props) {
           <div className="text-[10px] uppercase tracking-widest text-tal-plum-soft mb-3 font-medium">
             {mode.kind === "edit" ? "Edit apology" : "New apology"}
           </div>
-          <label className="block mb-4">
+          <label className="block mb-4" id={fe.idFor("recipient")}>
             <span className="block text-sm text-tal-plum-soft mb-1">To</span>
             <input
               type="text"
               value={recipient}
-              onChange={(e) => setRecipient(e.target.value)}
+              onChange={(e) => {
+                setRecipient(e.target.value);
+                fe.clear("recipient");
+              }}
               placeholder="e.g. Sarah, Mum, an old friend"
-              className="w-full h-11 rounded-xl border border-tal-line px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-tal-plum/40"
+              className={"w-full h-11 rounded-xl border border-tal-line px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-tal-plum/40" + fieldErrorRing(fe.errFor("recipient"))}
             />
+            <FieldErrorText message={fe.errFor("recipient")} />
           </label>
           <label className="block">
             <span className="block text-sm text-tal-plum-soft mb-1">What you want to say</span>
             <textarea
               value={body}
-              onChange={(e) => setBody(e.target.value)}
+              onChange={(e) => {
+                setBody(e.target.value);
+                fe.clear("recipient");
+              }}
               rows={14}
               className="w-full rounded-xl border border-tal-line px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-tal-plum/40 font-serif"
             />
