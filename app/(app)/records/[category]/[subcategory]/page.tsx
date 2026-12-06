@@ -45,6 +45,8 @@ import { LifeGoals } from "@/components/LifeGoals";
 import { VehicleLogbook } from "@/components/VehicleLogbook";
 import { BudgetPlanner } from "@/components/BudgetPlanner";
 import { FolderNotes } from "@/components/FolderNotes";
+import { LinkedParentNotice } from "@/components/LinkedParentNotice";
+import { emptyLinkedParents } from "@/lib/services/linked-parents";
 import { getFolderNote } from "@/lib/db/folder-notes";
 import { listAllTagsForUser } from "@/lib/db/records";
 import { subcategoryThumbnailWithFallback as subcategoryThumbnail } from "@/lib/thumbnails-server";
@@ -178,6 +180,15 @@ export default async function SubcategoryPage({
     : [];
 
   const hasForm = pageForm.questions.length > 0;
+  // "First, add …" when this folder links to another that's still empty.
+  const missingParents = hasForm
+    ? await emptyLinkedParents(
+        folder.id,
+        pageForm.questions,
+        isPerUser || isPerUserList ? targetUserId : session.user.id,
+        validRequestedUser
+      )
+    : [];
   // Folders whose form has its own document / photo field (Birth
   // Certificates, Passport, Will…): the Documents section lists EVERY
   // document in the folder (Donna: the original should also be in
@@ -434,6 +445,8 @@ export default async function SubcategoryPage({
           <span className="text-tal-plum shrink-0" aria-hidden>→</span>
         </Link>
       )}
+
+      <LinkedParentNotice parents={missingParents} />
 
       {!isUserList && (
         <div data-tour="folder-notes" className="mb-6">

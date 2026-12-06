@@ -6,6 +6,7 @@ import {
   type Reminder,
 } from "@/lib/services/reminders";
 import { CustomReminderRow } from "@/components/CustomReminderRow";
+import { RemindersCalendar } from "@/components/RemindersCalendar";
 import { truncateForRow } from "@/lib/ui/truncate";
 import { categoryThumbnail, dashboardThumbnail } from "@/lib/thumbnails";
 import { subcategoryThumbnailWithFallback } from "@/lib/thumbnails-server";
@@ -15,7 +16,12 @@ export const metadata: Metadata = {
   description: "Upcoming and expired dates across your Organiser.",
 };
 
-export default async function RemindersPage() {
+export default async function RemindersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const calendar = (await searchParams).view === "calendar";
   const session = await requireSession();
   const all = await listRemindersForFamily(session.user.familyGroupId);
 
@@ -59,7 +65,36 @@ export default async function RemindersPage() {
         </div>
       </div>
 
-      {expired.length > 0 && (
+      {all.length > 0 && (
+        <div className="mb-5 inline-flex rounded-xl border border-tal-line bg-white p-1" role="group" aria-label="Show reminders as">
+          {(
+            [
+              ["list", "List", "/reminders"],
+              ["calendar", "Calendar", "/reminders?view=calendar"],
+            ] as const
+          ).map(([key, label, href]) => {
+            const on = (key === "calendar") === calendar;
+            return (
+              <Link
+                key={key}
+                href={href}
+                aria-current={on ? "page" : undefined}
+                className={"no-hover-fx h-9 inline-flex items-center rounded-lg px-4 text-sm " + (on ? "bg-black text-white" : "text-tal-plum hover:bg-tal-cream-soft")}
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
+      {calendar && all.length > 0 && (
+        <RemindersCalendar
+          reminders={all.map((r) => ({ id: r.id, title: r.title, dueDate: r.dueDate, status: r.status, href: r.href }))}
+        />
+      )}
+
+      {!calendar && expired.length > 0 && (
         <section className="mb-6">
           <h2 className="font-display text-xl text-tal-plum mb-3">Expired</h2>
           <ul className="space-y-2">
@@ -90,7 +125,7 @@ export default async function RemindersPage() {
         </section>
       )}
 
-      {upcoming.length > 0 && (
+      {!calendar && upcoming.length > 0 && (
         <section>
           <h2 className="font-display text-xl text-tal-plum mb-3">Upcoming</h2>
           <ul className="space-y-2">
