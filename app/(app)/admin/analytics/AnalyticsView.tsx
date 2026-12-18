@@ -21,9 +21,16 @@ interface Summary {
   journeys?: AnalyticsSummary["journeys"];
 }
 
+// Opens on "since launch" (1 December 2026). The slider reaches back at
+// least two months, and always as far as launch.
+const LAUNCH = new Date(2026, 11, 1);
+const DAYS_SINCE_LAUNCH = Math.max(
+  2,
+  Math.round((new Date().setHours(0, 0, 0, 0) - LAUNCH.getTime()) / 86_400_000)
+);
 const MIN_DAYS_AGO = 2;
-const MAX_DAYS_AGO = 62;
-const DEFAULT_DAYS_AGO = 30;
+const MAX_DAYS_AGO = Math.max(62, DAYS_SINCE_LAUNCH);
+const DEFAULT_DAYS_AGO = DAYS_SINCE_LAUNCH;
 
 function fromDateString(daysAgo: number): string {
   const d = new Date();
