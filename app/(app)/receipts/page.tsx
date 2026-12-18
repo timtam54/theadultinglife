@@ -29,21 +29,24 @@ export default async function ReceiptsPage({ searchParams }: PageProps) {
   const month =
     monthNum && monthNum >= 1 && monthNum <= 12 ? monthNum : undefined;
 
-  const [receipts, years] = await Promise.all([
-    listReceiptsForUser(session.user.id, {
-      financialYear: fy,
-      month,
-    }),
+  // The whole financial year, always: the "Whole year" totals and the month
+  // picker's counts cover the full year whichever month is selected.
+  const [yearReceipts, years] = await Promise.all([
+    listReceiptsForUser(session.user.id, { financialYear: fy }),
     listYearsForUser(session.user.id),
   ]);
+  const receipts = month ? yearReceipts.filter((r) => r.month === month) : yearReceipts;
 
-  const rollup = rollupByCategory(receipts);
+  const rollup = rollupByCategory(yearReceipts);
+  const monthCounts: Record<number, number> = {};
+  for (const r of yearReceipts) monthCounts[r.month] = (monthCounts[r.month] ?? 0) + 1;
   const availableYears = years.includes(fy) ? years : [fy, ...years];
 
   return (
     <ReceiptsClient
       receipts={receipts}
       rollup={rollup}
+      monthCounts={monthCounts}
       financialYear={fy}
       month={month ?? null}
       availableYears={availableYears}

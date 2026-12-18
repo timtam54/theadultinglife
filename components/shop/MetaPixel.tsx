@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
+import { trackStep } from "@/components/funnel";
+import type { FunnelStep } from "@/lib/funnel-steps";
 
 // Donna's Meta (Facebook / Instagram) pixel on the shop pages, so ads can see
 // product views, add-to-carts and purchases. Set NEXT_PUBLIC_META_PIXEL_ID.
@@ -19,8 +21,20 @@ declare global {
 }
 
 /** Sends a standard event (no-op until the pixel has loaded or if unset). */
+// The same moments also feed Admin → Analytics → "Where people drop off".
+const JOURNEY_STEP: Record<string, FunnelStep> = {
+  ViewContent: "shop.product_viewed",
+  AddToCart: "shop.cart_added",
+  InitiateCheckout: "shop.checkout_started",
+  Purchase: "shop.paid",
+};
+
+/** Sends a standard event (no-op until the pixel has loaded or if unset). */
 export function track(event: string, data?: Record<string, unknown>) {
-  if (PIXEL_ID && typeof window !== "undefined") window.fbq?.("track", event, data);
+  if (typeof window === "undefined") return;
+  const step = JOURNEY_STEP[event];
+  if (step) trackStep(step);
+  if (PIXEL_ID) window.fbq?.("track", event, data);
 }
 
 export function MetaPixel() {

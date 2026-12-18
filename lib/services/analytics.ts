@@ -1,5 +1,6 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { EVENT_ACTIONS } from "./audits";
+import { APP_STEPS, FAIL_REASONS, FAIL_STEPS, SHOP_STEPS } from "@/lib/funnel-steps";
 
 const DEVICE_ACTIONS = [
   "web",
@@ -42,6 +43,21 @@ export interface AnalyticsSummary {
   adoption: { feature: string; label: string; users: number; pct: number }[];
   devices: { device: string; hits: number }[];
   totalUsers: number;
+  /** "Where people drop off": people (signed-in users, or browsers for
+   *  signed-out visitors) reaching each step in the window, admins excluded. */
+  journeys: {
+    shop: JourneyStep[];
+    app: JourneyStep[];
+    failures: { key: string; label: string; people: number; reasons: { reason: string; label: string; times: number }[] }[];
+  };
+}
+
+export interface JourneyStep {
+  key: string;
+  label: string;
+  people: number;
+  /** % of the previous step's people who got this far. */
+  ofPrevious: number | null;
 }
 
 interface RawRow {
@@ -171,6 +187,9 @@ export async function buildAnalyticsSummary(
     hits: devices.get(d) ?? 0,
   }));
 
+  // 9. Journeys — step-by-step shop and sign-up funnels from /api/funnel.
+  const journeys = await buildJourneys(fromDate, toDate);
+
   return {
     windowFrom: fromDate,
     windowTo: toDate,
@@ -188,6 +207,62 @@ export async function buildAnalyticsSummary(
     adoption,
     devices: deviceList,
     totalUsers,
+    journeys,
+  };
+}
+
+async function buildJourneys(fromDate: string, toDate: string): Promise<AnalyticsSummary["journeys"]> {
+  const supabase = createServiceClient();
+  const keys = [...SHOP_STEPS, ...APP_STEPS, ...FAIL_STEPS].map((s) => s.key);
+  const [{ data, error }, { data: admins }] = await Promise.all([
+    supabase
+      .from("audits")
+      .select("username, action, page")
+      .in("action", keys)
+      .gte("created_at", `${fromDate}T00:00:00.000Z`)
+      .lt("created_at", `${toDate}T23:59:59.999Z`)
+      .limit(100_000),
+    supabase.from("users").select("email").eq("role", "s"),
+  ]);
+  if (error) throw error;
+  // Admins' own testing isn't customer behaviour.
+  const adminEmails = new Set(((admins ?? []) as { email: string | null }[]).map((a) => (a.email ?? "").toLowerCase()));
+  const rows = ((data ?? []) as { username: string; action: string; page: string }[]).filter(
+    (r) => !adminEmails.has((r.username ?? "").toLowerCase())
+  );
+
+  const people = new Map<string, Set<string>>();
+  const reasons = new Map<string, Map<string, number>>();
+  for (const r of rows) {
+    if (!people.has(r.action)) people.set(r.action, new Set());
+    people.get(r.action)!.add(r.username);
+    if (r.page?.startsWith("reason:")) {
+      const code = r.page.slice(7);
+      if (!reasons.has(r.action)) reasons.set(r.action, new Map());
+      const m = reasons.get(r.action)!;
+      m.set(code, (m.get(code) ?? 0) + 1);
+    }
+  }
+  const steps = (list: readonly { key: string; label: string }[]): JourneyStep[] => {
+    let prev: number | null = null;
+    return list.map((s) => {
+      const n = people.get(s.key)?.size ?? 0;
+      const ofPrevious = prev === null ? null : prev > 0 ? Math.round((n / prev) * 100) : 0;
+      prev = n;
+      return { key: s.key, label: s.label, people: n, ofPrevious };
+    });
+  };
+  return {
+    shop: steps(SHOP_STEPS),
+    app: steps(APP_STEPS),
+    failures: FAIL_STEPS.map((f) => ({
+      key: f.key,
+      label: f.label,
+      people: people.get(f.key)?.size ?? 0,
+      reasons: Array.from(reasons.get(f.key) ?? [])
+        .map(([reason, times]) => ({ reason, label: FAIL_REASONS[reason] ?? reason, times }))
+        .sort((a, b) => b.times - a.times),
+    })),
   };
 }
 

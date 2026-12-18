@@ -114,6 +114,8 @@ interface Props {
   financialYear: string;
   month: number | null;
   availableYears: string[];
+  /** Receipts per month across the whole financial year (for the picker). */
+  monthCounts: Record<number, number>;
 }
 
 export function ReceiptsClient({
@@ -122,6 +124,7 @@ export function ReceiptsClient({
   financialYear,
   month,
   availableYears,
+  monthCounts: yearMonthCounts,
 }: Props) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -140,13 +143,10 @@ export function ReceiptsClient({
   const [supplierFilter, setSupplierFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
 
-  const monthCounts = useMemo(() => {
-    const map = new Map<number, number>();
-    for (const r of receipts) {
-      map.set(r.month, (map.get(r.month) ?? 0) + 1);
-    }
-    return map;
-  }, [receipts]);
+  const monthCounts = useMemo(
+    () => new Map(Object.entries(yearMonthCounts).map(([m, n]) => [Number(m), n])),
+    [yearMonthCounts]
+  );
 
   const statusCounts = useMemo(() => {
     const m: Record<ReceiptStatus, number> = {
@@ -460,14 +460,14 @@ export function ReceiptsClient({
           onChange={(e) => setSupplierFilter(e.target.value)}
           list="supplier-suggestions"
           placeholder="Search supplier…"
-          className="h-9 px-3 rounded-xl border border-tal-line bg-white text-sm text-tal-plum min-w-[180px]"
+          className="h-9 px-3 rounded-xl border border-tal-line bg-white text-sm text-tal-plum min-w-0 w-full sm:w-auto sm:min-w-[180px]"
         />
         <datalist id="supplier-suggestions">
           {uniqueSuppliers.map((s) => (
             <option key={s} value={s} />
           ))}
         </datalist>
-        <label className="text-sm text-tal-plum-soft ml-2">Category</label>
+        <label className="text-sm text-tal-plum-soft sm:ml-2">Category</label>
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
@@ -558,7 +558,8 @@ export function ReceiptsClient({
                   <> · {statusLabel(statusFilter)}</>
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              {/* Wraps on phones instead of pushing the page sideways. */}
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
                 <div className="inline-flex items-center rounded-lg border border-tal-line bg-white p-0.5">
                   <button
                     type="button"

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
+import { trackStep } from "@/components/funnel";
 
 // The in-app payment popup (Stripe Elements). Card details go straight to
 // Stripe — never through our server. Used to subscribe, and to change card.
@@ -60,6 +61,11 @@ export function StripeCardDialog({ mode, onClose }: { mode: Mode; onClose: () =>
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  // Journey tracking (subscribing only, not changing a card).
+  useEffect(() => {
+    if (mode.kind === "subscribe") trackStep("subscription.card_form_opened");
+  }, [mode.kind]);
 
   const title = mode.kind === "subscribe" ? "Subscribe to TAL Premium" : "Change your card";
 
@@ -164,13 +170,18 @@ function CardForm({ mode, onClose }: { mode: Mode; onClose: () => void }) {
     if (!stripe || !elements) return;
     setBusy(true);
     setError(null);
+    const subscribing = mode.kind === "subscribe";
+    if (subscribing) trackStep("subscription.card_attempted");
     try {
       const { error: setupError, setupIntent } = await stripe.confirmSetup({
         elements,
         redirect: "if_required",
         confirmParams: { return_url: window.location.href },
       });
-      if (setupError || !setupIntent) throw new Error(setupError?.message ?? "Your card couldn't be saved.");
+      if (setupError || !setupIntent) {
+        if (subscribing) trackStep("subscription.card_failed", setupError?.decline_code ?? setupError?.code ?? setupError?.type);
+        throw new Error(setupError?.message ?? "Your card couldn't be saved.");
+      }
 
       if (mode.kind === "update") {
         const res = await fetch("/api/stripe/card", {
@@ -188,16 +199,23 @@ function CardForm({ mode, onClose }: { mode: Mode; onClose: () => void }) {
           body: JSON.stringify({ setupIntentId: setupIntent.id, plan: mode.plan, promoCode: mode.promoCode }),
         });
         const body = (await res.json().catch(() => ({}))) as { status?: string; clientSecret?: string; message?: string };
-        if (!res.ok) throw new Error(body.message ?? "Couldn't start your subscription.");
+        if (!res.ok) {
+          trackStep("subscription.card_failed", "server_error");
+          throw new Error(body.message ?? "Couldn't start your subscription.");
+        }
         if (body.status === "requires_action" && body.clientSecret) {
           const { error: payError } = await stripe.confirmPayment({
             clientSecret: body.clientSecret,
             redirect: "if_required",
             confirmParams: { return_url: window.location.href },
           });
-          if (payError) throw new Error(payError.message ?? "Your bank didn't approve the payment.");
+          if (payError) {
+            trackStep("subscription.card_failed", payError.decline_code ?? payError.code ?? payError.type);
+            throw new Error(payError.message ?? "Your bank didn't approve the payment.");
+          }
         }
         await waitForActive();
+        trackStep("subscription.started");
         setDone(mode.promoCode ? "You're subscribed — enjoy your free month!" : "You're subscribed — thank you!");
       }
       router.refresh();

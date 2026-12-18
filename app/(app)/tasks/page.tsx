@@ -82,70 +82,106 @@ export default async function TasksPage() {
           <span className="text-sm text-white/80">
             {openCount === 0
               ? "nothing open"
-              : `${openCount} thing${openCount === 1 ? "" : "s"} to do`}
+              : [
+                  onboarding.outstandingCount > 0 &&
+                    `${onboarding.outstandingCount} setup step${onboarding.outstandingCount === 1 ? "" : "s"}`,
+                  `${openTaskCount} of your own`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
           </span>
         </div>
       </div>
 
-      {onboarding.outstandingCount > 0 && (
-        <section className="rounded-2xl border border-tal-line bg-white p-5 mb-6">
-          <div className="flex items-baseline justify-between mb-3 gap-3 flex-wrap">
-            <h2 className="font-display text-lg text-tal-plum">
-              Setup steps
-            </h2>
-            <span className="text-xs text-tal-plum-soft">
-              {onboarding.doneCount} of {onboarding.totalCount} done · {onboarding.pct}%
-            </span>
-          </div>
-          <ul className="space-y-2">
-            {onboarding.tasks.map((t) => (
-              <li key={t.id}>
-                <Link
-                  href={t.href}
-                  className={
-                    "flex items-center gap-3 rounded-xl border p-3 transition " +
-                    (t.done
-                      ? "border-tal-line bg-tal-cream-soft/60"
-                      : "tal-hover-card border-tal-line bg-white")
-                  }
-                >
-                  <span
-                    className={
-                      "inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 " +
-                      (t.done
-                        ? "bg-emerald-500 text-white"
-                        : "border border-tal-line bg-white")
-                    }
-                    aria-hidden
-                  >
-                    {t.done && (
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                        <path
-                          d="m6 12 4 4 8-9"
-                          stroke="currentColor"
-                          strokeWidth="2.4"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    )}
-                  </span>
-                  <span
-                    className={
-                      "text-sm " +
-                      (t.done ? "text-tal-plum-soft line-through" : "text-tal-plum")
-                    }
-                  >
-                    {t.label}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {onboarding.totalCount > 0 && (
+        <SetupSteps tasks={onboarding.tasks} doneCount={onboarding.doneCount} totalCount={onboarding.totalCount} />
       )}
 
       <TasksList initialTasks={tasks} records={recordOptions} />
     </div>
+  );
+}
+
+type SetupTask = { id: string; label: string; href: string; done: boolean };
+
+function Tick() {
+  return (
+    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 bg-emerald-500 text-white" aria-hidden>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+        <path d="m6 12 4 4 8-9" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
+
+/** Setup progress: the steps still to do, each with a Go button; the
+ *  finished ones fold away; once all are done, one "Setup complete" line. */
+function SetupSteps({ tasks, doneCount, totalCount }: { tasks: SetupTask[]; doneCount: number; totalCount: number }) {
+  const open = tasks.filter((t) => !t.done);
+  const done = tasks.filter((t) => t.done);
+  const pct = Math.round((doneCount / totalCount) * 100);
+
+  const doneList = (
+    <ul className="mt-2 space-y-1">
+      {done.map((t) => (
+        <li key={t.id} className="flex items-center gap-3 px-3 py-1.5 text-sm text-tal-plum-soft">
+          <Tick />
+          {t.label}
+        </li>
+      ))}
+    </ul>
+  );
+
+  if (open.length === 0) {
+    return (
+      <details className="rounded-2xl border border-tal-line bg-white px-5 py-3 mb-6">
+        <summary className="cursor-pointer list-none flex items-center gap-3 text-sm text-tal-plum">
+          <Tick />
+          <span className="font-medium">Setup complete</span>
+          <span className="ml-auto text-xs text-tal-plum-soft underline">See the steps</span>
+        </summary>
+        {doneList}
+      </details>
+    );
+  }
+
+  return (
+    <section className="rounded-2xl border border-tal-line bg-white p-5 mb-6">
+      <div className="flex items-baseline justify-between gap-3 flex-wrap">
+        <h2 className="font-display text-lg text-tal-plum">Setup</h2>
+        <span className="text-sm text-tal-plum-soft">
+          {doneCount} of {totalCount} done
+        </span>
+      </div>
+      <div className="mt-2 h-2 rounded-full bg-tal-cream overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Setup progress">
+        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+      </div>
+
+      <ul className="mt-4 space-y-2">
+        {open.map((t) => (
+          <li key={t.id}>
+            <Link
+              href={t.href}
+              className="no-hover-fx flex items-center gap-3 rounded-xl border border-tal-line bg-white p-3 transition-colors hover:bg-tal-cream-soft"
+            >
+              <span className="w-6 h-6 rounded-full border-2 border-tal-line shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 text-sm text-tal-plum">{t.label}</span>
+              <span className="shrink-0 inline-flex items-center h-8 px-3 rounded-lg bg-black text-white text-xs font-medium">
+                Go →
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      {done.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm text-tal-plum-soft underline list-none">
+            Show {done.length} done
+          </summary>
+          {doneList}
+        </details>
+      )}
+    </section>
   );
 }

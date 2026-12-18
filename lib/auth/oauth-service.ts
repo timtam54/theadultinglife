@@ -3,6 +3,7 @@
 
 import { createUser, findUserByEmail, updateUser } from "@/lib/db/users";
 import { logEvent } from "@/lib/services/audits";
+import { insertAudit } from "@/lib/db/audits";
 import type { UserRow } from "@/lib/db/types";
 
 export async function upsertOAuthUser(input: {
@@ -16,6 +17,15 @@ export async function upsertOAuthUser(input: {
     throw new Error("Provider did not return an email address");
   }
   const existing = await findUserByEmail(input.email);
+  // Admin → Analytics → "Where people drop off": signed in successfully.
+  void insertAudit({
+    userId: existing?.id ?? null,
+    username: input.email,
+    page: `/api/auth/${input.provider}`,
+    action: "signin.succeeded",
+    ipAddress: null,
+    userAgent: null,
+  }).catch(() => {});
   if (existing) {
     // Update provider linkage / freshen name+avatar if missing.
     return updateUser(existing.id, {

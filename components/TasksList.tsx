@@ -97,6 +97,8 @@ export function TasksList({
 
   return (
     <div className="space-y-4">
+      {/* No tasks yet: the add box comes first — no empty Open (0) / All (0) tabs. */}
+      {tasks.length > 0 && (
       <div className="flex items-center gap-2 flex-wrap">
         <div className="inline-flex rounded-lg border border-tal-line bg-white p-1">
           <button
@@ -146,6 +148,7 @@ export function TasksList({
           </button>
         </div>
       </div>
+      )}
 
       {showAdd && (
         <form

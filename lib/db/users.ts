@@ -49,9 +49,11 @@ export async function findUserByPinResetTokenHash(
   return (data as UserRow | null) ?? null;
 }
 
-function initialRoleFor(email: string, name: string | null | undefined): "u" | "s" {
-  const haystack = `${email} ${name ?? ""}`.toLowerCase();
-  return haystack.includes("donna") ? "s" : "u";
+// Every new account starts as an ordinary user. Superusers are only ever
+// promoted deliberately (an early "name contains donna" shortcut made any
+// customer called Donna an admin — removed Dec 2026).
+function initialRoleFor(): "u" {
+  return "u";
 }
 
 function guessFirstName(name: string | null | undefined, email: string): string {
@@ -90,7 +92,7 @@ export async function createUser(input: {
       auth_provider: input.authProvider ?? null,
       auth_provider_id: input.authProviderId ?? null,
       password_hash: input.passwordHash ?? null,
-      role: initialRoleFor(input.email, input.name),
+      role: initialRoleFor(),
       member_kind: "adult",
       is_primary: true,
       order_index: 0,

@@ -1,6 +1,7 @@
 import { listUsersInFamilyGroup } from "@/lib/db/users";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { PageQuestionRow, UserRow } from "@/lib/db/types";
+import { formatQuestionValue } from "@/lib/services/format-question-value";
 
 // Curated list of subcategories most useful in an emergency.
 // Ordered by "most useful when the phone rings".
@@ -106,12 +107,42 @@ export async function buildEmergencyView(
     responses = (rData ?? []) as typeof responses;
   }
 
+  // Uploaded documents are stored as file ids — show their names instead.
+  const fileIds = Array.from(
+    new Set(
+      responses
+        .filter((r) => {
+          const t = questionById.get(r.question_id)?.question_type;
+          return r.value && (t === "file" || t === "image");
+        })
+        .map((r) => r.value!)
+    )
+  );
+  const fileNameById = new Map<string, string>();
+  if (fileIds.length > 0) {
+    const { data: fData, error: fErr } = await supabase
+      .from("file_objects")
+      .select("id, filename")
+      .in("id", fileIds);
+    if (fErr) throw fErr;
+    for (const f of (fData ?? []) as { id: string; filename: string }[]) fileNameById.set(f.id, f.filename);
+  }
+
+  // Links to another folder's entry (e.g. a medication's script) are stored
+  // as that entry's instance id — show the entry's label instead, built the
+  // same way as the link dropdown (/api/linked-entries).
+  const linkedLabel = await linkedEntryLabels(
+    questions.filter((q) => q.question_type === "linked_entry"),
+    responses,
+    userIds
+  );
+
   // Group into records: key = subcategory_id + user_id + instance_id.
   interface Bucket {
     userId: string;
     subcategoryId: string;
     instanceId: string;
-    fields: EmergencyField[];
+    raw: Map<string, string>;
   }
   const bucketByKey = new Map<string, Bucket>();
   for (const r of responses) {
@@ -123,10 +154,41 @@ export async function buildEmergencyView(
       userId: r.user_id,
       subcategoryId: q.subcategory_id,
       instanceId: r.instance_id,
-      fields: [],
+      raw: new Map<string, string>(),
     };
-    b.fields.push({ label: q.label, value: r.value });
+    b.raw.set(q.id, r.value);
     bucketByKey.set(key, b);
+  }
+
+  // Each folder's questions in form order (row, then left to right).
+  const orderedQuestions = new Map<string, PageQuestionRow[]>();
+  for (const [subId, ids] of questionIdsBySubcat) {
+    orderedQuestions.set(
+      subId,
+      ids
+        .map((id) => questionById.get(id)!)
+        .sort((a, b) => a.row_order - b.row_order || a.col_start - b.col_start)
+    );
+  }
+
+  function readableFields(b: Bucket): EmergencyField[] {
+    const out: EmergencyField[] = [];
+    for (const q of orderedQuestions.get(b.subcategoryId) ?? []) {
+      const raw = b.raw.get(q.id)?.trim();
+      if (!raw) continue;
+      let value: string;
+      if (q.question_type === "file" || q.question_type === "image") {
+        value = fileNameById.get(raw) ?? "Document attached";
+      } else if (q.question_type === "linked_entry") {
+        value = linkedLabel.get(`${q.id}|${b.userId}|${raw}`) ?? "";
+      } else if (q.question_type === "transactions_json") {
+        continue;
+      } else {
+        value = formatQuestionValue(q, raw).trim();
+      }
+      if (value) out.push({ label: q.label, value });
+    }
+    return out;
   }
 
   const sections: EmergencySection[] = EMERGENCY_SUBCATEGORIES.map((meta) => {
@@ -134,8 +196,14 @@ export async function buildEmergencyView(
       (b) => b.subcategoryId === meta.id
     );
     const records: EmergencyRecord[] = buckets.map((b) => {
-      // Best-effort title: first non-empty field value (or "Untitled").
-      const first = b.fields.find((f) => f.value)?.value ?? "";
+      const fields = readableFields(b);
+      // Best-effort title: first field that isn't a document.
+      const fileLabels = new Set(
+        (orderedQuestions.get(b.subcategoryId) ?? [])
+          .filter((q) => q.question_type === "file" || q.question_type === "image")
+          .map((q) => q.label)
+      );
+      const first = fields.find((f) => f.value && !fileLabels.has(f.label))?.value ?? "";
       return {
         id: b.instanceId,
         userId: b.userId,
@@ -143,7 +211,7 @@ export async function buildEmergencyView(
         subcategoryId: b.subcategoryId,
         subcategoryLabel: meta.label,
         title: first || meta.label,
-        fields: b.fields,
+        fields,
         categoryId: meta.category,
       };
     });
@@ -157,4 +225,52 @@ export async function buildEmergencyView(
 
   const totalRecords = sections.reduce((a, s) => a + s.records.length, 0);
   return { sections, totalRecords, users };
+}
+
+/** "question id|user id|linked instance id" → the linked entry's label
+ *  (its label fields joined with " — "), for every linked_entry answer. */
+async function linkedEntryLabels(
+  linkQuestions: PageQuestionRow[],
+  responses: { user_id: string; question_id: string; value: string | null }[],
+  userIds: string[]
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const wanted = linkQuestions.filter((q) => q.linked_subcategory_id);
+  if (wanted.length === 0 || userIds.length === 0) return out;
+  const supabase = createServiceClient();
+  for (const lq of wanted) {
+    const picks = responses.filter((r) => r.question_id === lq.id && r.value);
+    if (picks.length === 0) continue;
+    const { data: srcQ, error: sqErr } = await supabase
+      .from("page_questions")
+      .select("*")
+      .eq("subcategory_id", lq.linked_subcategory_id!);
+    if (sqErr) throw sqErr;
+    const srcQuestions = (srcQ as PageQuestionRow[]) ?? [];
+    const srcById = new Map(srcQuestions.map((q) => [q.id, q]));
+    const labelFields = lq.linked_label_fields?.length
+      ? lq.linked_label_fields
+      : srcQuestions.filter((q) => q.question_type === "text").slice(0, 1).map((q) => q.id);
+    if (labelFields.length === 0) continue;
+    const { data: srcR, error: srErr } = await supabase
+      .from("question_responses")
+      .select("user_id, question_id, instance_id, value")
+      .in("user_id", userIds)
+      .in("question_id", labelFields);
+    if (srErr) throw srErr;
+    const vals = new Map<string, string>(); // user|instance|question → value
+    for (const r of (srcR ?? []) as { user_id: string; question_id: string; instance_id: string; value: string | null }[]) {
+      if (r.value) vals.set(`${r.user_id}|${r.instance_id || "default"}|${r.question_id}`, r.value);
+    }
+    for (const p of picks) {
+      const parts = labelFields
+        .map((qid) => {
+          const raw = vals.get(`${p.user_id}|${p.value}|${qid}`)?.trim();
+          return raw ? formatQuestionValue(srcById.get(qid), raw).trim() : "";
+        })
+        .filter(Boolean);
+      if (parts.length) out.set(`${lq.id}|${p.user_id}|${p.value}`, parts.join(" — "));
+    }
+  }
+  return out;
 }

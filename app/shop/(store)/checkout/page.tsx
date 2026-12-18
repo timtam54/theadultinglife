@@ -6,6 +6,7 @@ import { track } from "@/components/shop/MetaPixel";
 import { AddressElement, Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { appearance, getStripeJs, TestModeNotice } from "@/components/StripeCardDialog";
 import { formatPrice, useCart } from "@/components/shop/cart";
+import { trackStep } from "@/components/funnel";
 
 // Guest checkout: name and email first, then the payment step — Stripe's
 // address box (with address search) when something is posted, and the card
@@ -97,6 +98,7 @@ export default function CheckoutPage() {
         window.location.href = body.orderUrl;
         return;
       }
+      trackStep("shop.details_entered");
       setPayment({
         clientSecret: body.clientSecret,
         orderUrl: body.orderUrl,
@@ -257,13 +259,21 @@ function PayForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Journey tracking: the payment form is on screen.
+  useEffect(() => {
+    trackStep("shop.payment_shown");
+  }, []);
+
   async function pay(e: React.FormEvent) {
     e.preventDefault();
     if (!stripe || !elements) return;
+    trackStep("shop.payment_attempted");
     setBusy(true);
     setError(null);
     const { error: submitError } = await elements.submit();
     if (submitError) {
+      // Card details incomplete or invalid before reaching the bank.
+      trackStep("shop.payment_failed", submitError.code ?? submitError.type);
       setBusy(false);
       return;
     }
@@ -294,6 +304,7 @@ function PayForm({
       confirmParams: { return_url: orderUrl },
     });
     if (payError) {
+      trackStep("shop.payment_failed", payError.decline_code ?? payError.code ?? payError.type);
       // Card problems (declined, wrong number…) already show under the card
       // box; only repeat other errors here.
       const shownByStripe = payError.type === "card_error" || payError.type === "validation_error";

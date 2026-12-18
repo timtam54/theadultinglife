@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BrandLogo } from "@/components/BrandLogo";
 import { usePublicAudit } from "@/hooks/usePublicAudit";
+import { trackStep } from "@/components/funnel";
 import { useFieldErrors, fieldErrorRing, FieldErrorText } from "@/components/FieldErrors";
 
 type Mode = "oauth" | "email" | "check-email" | "provider-conflict";
@@ -98,6 +99,9 @@ function LoginInner() {
     if (err && errorCopy[err]) {
       setFormError(errorCopy[err]);
     }
+    // Journey tracking: reached the sign-in page (or came back from a failed one).
+    if (err) trackStep("signin.failed", err);
+    else trackStep("signin.page_viewed");
   }, [params]);
 
   const oauthHref = (p: Provider) => `/api/auth/${p}`;
@@ -279,6 +283,7 @@ function LoginInner() {
                   <div className="space-y-3">
                     <a
                       href={oauthHref("google")}
+                      onClick={() => trackStep("signin.provider_clicked", "google")}
                       className="flex items-center justify-center gap-3 w-full h-12 rounded-xl border border-tal-line bg-white hover:bg-tal-cream-soft transition text-tal-plum-dark font-medium"
                     >
                       <GoogleIcon />
@@ -286,6 +291,7 @@ function LoginInner() {
                     </a>
                     <a
                       href={oauthHref("microsoft")}
+                      onClick={() => trackStep("signin.provider_clicked", "microsoft")}
                       className="flex items-center justify-center gap-3 w-full h-12 rounded-xl border border-tal-line bg-white hover:bg-tal-cream-soft transition text-tal-plum-dark font-medium"
                     >
                       <MicrosoftIcon />
@@ -293,6 +299,7 @@ function LoginInner() {
                     </a>
                     <a
                       href={oauthHref("apple")}
+                      onClick={() => trackStep("signin.provider_clicked", "apple")}
                       className="flex items-center justify-center gap-3 w-full h-12 rounded-xl border border-tal-line bg-white hover:bg-tal-cream-soft transition text-tal-plum-dark font-medium"
                     >
                       <AppleIcon />

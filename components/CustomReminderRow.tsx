@@ -55,8 +55,8 @@ export function CustomReminderRow({
 
   return (
     <li>
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-tal-line bg-white p-4">
-        <div className="min-w-0 flex items-center gap-2">
+      <div className="flex flex-col gap-2 rounded-xl border border-tal-line bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div className="min-w-0 flex items-center gap-2 w-full sm:w-auto">
           {thumbnailUrl && (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
@@ -96,7 +96,7 @@ export function CustomReminderRow({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1 shrink-0 flex-wrap justify-end -mr-2 sm:mr-0">
           <span
             className={
               "text-xs rounded-full px-2 py-0.5 " +

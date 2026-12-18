@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { AnalyticsSummary } from "@/lib/services/analytics";
 
 interface Summary {
   windowFrom: string;
@@ -17,6 +18,7 @@ interface Summary {
   adoption: { feature: string; label: string; users: number; pct: number }[];
   devices: { device: string; hits: number }[];
   totalUsers: number;
+  journeys?: AnalyticsSummary["journeys"];
 }
 
 const MIN_DAYS_AGO = 2;
@@ -195,6 +197,8 @@ export function AnalyticsView() {
               hint="page views by channel"
             />
           </div>
+
+          {data.journeys && <DropOff journeys={data.journeys} />}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title="Onboarding funnel">
@@ -612,5 +616,89 @@ function BarChartIcon() {
         strokeLinecap="round"
       />
     </svg>
+  );
+}
+
+type Journeys = NonNullable<AnalyticsSummary["journeys"]>;
+
+/** "Where people drop off": the shop and sign-up journeys step by step,
+ *  then any failed payments or sign-ins with the reason. */
+function DropOff({ journeys }: { journeys: Journeys }) {
+  const table = (title: string, hint: string, steps: Journeys["shop"]) => (
+    <Card title={title}>
+      <p className="text-xs text-tal-plum-soft mb-3">{hint}</p>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-tal-plum-soft">
+            <th className="py-1.5 font-medium">Step</th>
+            <th className="py-1.5 font-medium text-right">People</th>
+            <th className="py-1.5 font-medium text-right">Got this far</th>
+          </tr>
+        </thead>
+        <tbody>
+          {steps.map((s, i) => {
+            const prev = i > 0 ? steps[i - 1].people : null;
+            const lost = prev !== null ? prev - s.people : 0;
+            return (
+              <tr key={s.key} className="border-t border-tal-line">
+                <td className="py-2 text-tal-plum">
+                  <span className="text-tal-plum-soft tabular-nums mr-2">{i + 1}.</span>
+                  {s.label}
+                </td>
+                <td className="py-2 text-right font-semibold tabular-nums text-tal-plum">{s.people}</td>
+                <td className="py-2 text-right tabular-nums">
+                  {s.ofPrevious === null ? (
+                    <span className="text-tal-plum-soft">—</span>
+                  ) : (
+                    <span className={lost > 0 && s.ofPrevious < 50 ? "font-medium text-red-700" : "text-tal-plum-soft"}>
+                      {s.ofPrevious}%{lost > 0 ? ` (${lost} stopped)` : ""}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </Card>
+  );
+  const failures = journeys.failures.filter((f) => f.people > 0);
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-2">
+        {table(
+          "Where people drop off: shop",
+          "People who reached each step in the selected window (your own admin accounts aren't counted). Red = most people stopped here.",
+          journeys.shop
+        )}
+        {table(
+          "Where people drop off: app sign-up & subscription",
+          "From the sign-in page through to subscribing, in the selected window.",
+          journeys.app
+        )}
+      </div>
+      <Card title="Failed payments & sign-ins">
+        {failures.length === 0 ? (
+          <p className="text-sm text-tal-plum-soft">None in this window — no declined cards or failed sign-ins.</p>
+        ) : (
+          <ul className="space-y-3">
+            {failures.map((f) => (
+              <li key={f.key}>
+                <div className="text-sm font-medium text-tal-plum">
+                  {f.label} — {f.people} {f.people === 1 ? "person" : "people"}
+                </div>
+                <ul className="mt-1 text-sm text-tal-plum-soft">
+                  {f.reasons.map((r) => (
+                    <li key={r.reason}>
+                      {r.label} <span className="tabular-nums">× {r.times}</span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
   );
 }

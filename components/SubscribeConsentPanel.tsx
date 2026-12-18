@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { trackStep } from "@/components/funnel";
 import { StripeCardDialog } from "@/components/StripeCardDialog";
 
 type PlanKey = "monthly" | "annual";
@@ -56,6 +57,10 @@ function currency(n: number): string {
 }
 
 export function SubscribeConsentPanel({ hasAlreadyUsedPromo }: Props) {
+  // Journey tracking: reached the Subscription page's plans.
+  useEffect(() => {
+    trackStep("subscription.viewed");
+  }, []);
   const [plan, setPlan] = useState<PlanKey>("monthly");
   const [promoInput, setPromoInput] = useState("");
   const [payOpen, setPayOpen] = useState(false);

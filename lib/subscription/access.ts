@@ -7,7 +7,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 // - After that, a family group with a live subscription (the account holder's
 //   subscription covers their family members), and admins.
 // - Accounts that existed before launch stay free for three months, until
-//   EXISTING_USERS_FREE_UNTIL (default 1 Mar 2027); family members are
+//   EXISTING_USERS_FREE_UNTIL (default 1 Jan 2027); family members are
 //   covered by their account holder's sign-up date, like a subscription.
 // - Everyone else is view-only: they can sign in, see and download all their
 //   information, but not add, edit, upload or use the AI features. Saving
@@ -19,7 +19,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 // privacy requests…) are listed in scripts/check-write-access.ts.
 
 const LAUNCH = process.env.SUBSCRIPTION_REQUIRED_FROM || "2026-12-01";
-const EXISTING_FREE_UNTIL = process.env.EXISTING_USERS_FREE_UNTIL || "2027-03-01";
+const EXISTING_FREE_UNTIL = process.env.EXISTING_USERS_FREE_UNTIL || "2027-01-01";
 const AEST = (day: string) => new Date(`${day}T00:00:00+10:00`);
 
 /** For a family whose account holder signed up before launch: the day their

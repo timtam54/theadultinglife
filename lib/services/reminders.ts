@@ -201,7 +201,9 @@ export async function listRemindersForFamily(
       : null;
     const href = q.subcategory_id
       ? category
-        ? `/records/${category}/${q.subcategory_id}`
+        ? // The person it belongs to (a family member's passport opens
+          // their folder, not the viewer's). The folder page validates it.
+          `/records/${category}/${q.subcategory_id}?user=${encodeURIComponent(resp.user_id)}`
         : "/records"
       : "/records";
     reminders.push({

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { GuardedLink as Link } from "@/components/GuardedLink";
 
 interface Props {
   value: string;
@@ -57,6 +58,29 @@ export function LinkedEntryInput({
   }, [linkedSubcategoryId, linkedLabelFields, targetUserId]);
 
   const empty = entries !== null && entries.length === 0;
+
+  // Nothing to pick from yet: say where entries come from and link there
+  // (for the same family member), instead of an empty dropdown.
+  if (empty && !value) {
+    const category = linkedSubcategoryId.split(".")[0];
+    const href =
+      `/records/${category}/${encodeURIComponent(linkedSubcategoryId)}` +
+      (targetUserId ? `?user=${encodeURIComponent(targetUserId)}` : "");
+    return (
+      <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-tal-plum flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="min-w-0 flex-1">Nothing to link yet — add one first, then come back.</span>
+        <Link
+          href={href}
+          className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-black text-white text-sm font-medium hover:bg-tal-plum"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+            <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          Add one
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div>
