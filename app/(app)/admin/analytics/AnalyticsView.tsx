@@ -65,6 +65,10 @@ export function AnalyticsView() {
   const [error, setError] = useState<string | null>(null);
   const [daysAgo, setDaysAgo] = useState(DEFAULT_DAYS_AGO);
   const [pendingDaysAgo, setPendingDaysAgo] = useState(DEFAULT_DAYS_AGO);
+  // Drop-off tables: show admins' own test runs too (off by default).
+  const [includeAdmins, setIncludeAdmins] = useState(false);
+  // Top pages: the page whose visits are listed.
+  const [openPage, setOpenPage] = useState<string | null>(null);
 
   const fromDate = useMemo(() => fromDateString(daysAgo), [daysAgo]);
 
@@ -74,7 +78,7 @@ export function AnalyticsView() {
       try {
         setIsLoading(true);
         setError(null);
-        const res = await fetch(`/api/admin/analytics?from=${fromDate}`, {
+        const res = await fetch(`/api/admin/analytics?from=${fromDate}${includeAdmins ? "&admins=1" : ""}`, {
           cache: "no-store",
         });
         if (!res.ok) throw new Error(`Failed (${res.status})`);
@@ -92,7 +96,7 @@ export function AnalyticsView() {
     return () => {
       cancelled = true;
     };
-  }, [fromDate]);
+  }, [fromDate, includeAdmins]);
 
   const totalDeviceHits = useMemo(
     () => (data ? data.devices.reduce((s, d) => s + d.hits, 0) : 0),
@@ -205,7 +209,20 @@ export function AnalyticsView() {
             />
           </div>
 
-          {data.journeys && <DropOff journeys={data.journeys} />}
+          {data.journeys && (
+            <>
+              <label className="flex items-center gap-2 text-sm text-tal-plum">
+                <input
+                  type="checkbox"
+                  checked={includeAdmins}
+                  onChange={(e) => setIncludeAdmins(e.target.checked)}
+                  className="h-4 w-4"
+                />
+                Include admin accounts (to see your own test runs)
+              </label>
+              <DropOff journeys={data.journeys} />
+            </>
+          )}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title="Onboarding funnel">
@@ -374,7 +391,14 @@ export function AnalyticsView() {
                     {data.pageHits.map((p) => (
                       <tr key={p.page} className="border-t border-tal-line/60">
                         <td className="py-1 text-tal-plum truncate max-w-xs">
-                          {p.page}
+                          <button
+                            type="button"
+                            onClick={() => setOpenPage(p.page)}
+                            className="underline decoration-dotted underline-offset-2 hover:text-black text-left"
+                            title="See who visited this page and when"
+                          >
+                            {p.page}
+                          </button>
                         </td>
                         <td className="py-1 text-right text-tal-plum-soft">
                           {p.hits.toLocaleString()}
@@ -386,6 +410,8 @@ export function AnalyticsView() {
               </div>
             )}
           </Card>
+
+          {openPage && <PageVisits page={openPage} from={fromDate} onClose={() => setOpenPage(null)} />}
 
           <p className="text-[11px] text-tal-plum-soft leading-snug">
             Privacy: analytics only stores what page you visited (URL path)
@@ -706,6 +732,103 @@ function DropOff({ journeys }: { journeys: Journeys }) {
           </ul>
         )}
       </Card>
+    </div>
+  );
+}
+
+interface Visit {
+  when: string;
+  who: string;
+  ip: string | null;
+  device: string;
+  robot: boolean;
+}
+
+const DEVICE_LABEL: Record<string, string> = {
+  web: "Computer / web",
+  pwa: "Installed app",
+  "ios-safari": "iPhone / iPad",
+  "android-chrome": "Android",
+  unknown: "Unknown",
+};
+
+/** Every visit to one page in the window: when, who, device. */
+function PageVisits({ page, from, onClose }: { page: string; from: string; onClose: () => void }) {
+  const [visits, setVisits] = useState<Visit[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [hideRobots, setHideRobots] = useState(true);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/admin/analytics/visits?page=${encodeURIComponent(page)}&from=${from}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((b: { visits: Visit[] }) => live && setVisits(b.visits))
+      .catch(() => live && setFailed(true));
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => {
+      live = false;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [page, from, onClose]);
+  const shown = (visits ?? []).filter((v) => !(hideRobots && v.robot));
+  const robots = (visits ?? []).filter((v) => v.robot).length;
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby="visits-title" className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-3xl max-h-[85vh] overflow-hidden flex flex-col rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3 border-b border-tal-line px-5 py-4">
+          <div className="min-w-0">
+            <h2 id="visits-title" className="font-display text-lg text-tal-plum">Visits to this page</h2>
+            <p className="text-sm text-tal-plum-soft break-all">{page}</p>
+          </div>
+          <button type="button" onClick={onClose} className="h-9 px-3 rounded-lg border border-tal-line text-sm text-tal-plum hover:bg-tal-cream-soft">
+            Close
+          </button>
+        </div>
+        <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm text-tal-plum-soft">
+          <span>{visits ? `${shown.length} visit${shown.length === 1 ? "" : "s"} since ${from}` : ""}</span>
+          {robots > 0 && (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={hideRobots} onChange={(e) => setHideRobots(e.target.checked)} className="h-4 w-4" />
+              Hide robots (Google, Facebook previews…): {robots}
+            </label>
+          )}
+        </div>
+        <div className="overflow-y-auto px-5 pb-5">
+          {failed ? (
+            <p className="text-sm text-red-700">Couldn&rsquo;t load the visits. Please try again.</p>
+          ) : !visits ? (
+            <p className="text-sm text-tal-plum-soft">Loading…</p>
+          ) : shown.length === 0 ? (
+            <p className="text-sm text-tal-plum-soft">No visits in this period.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-tal-plum-soft">
+                  <th className="py-1.5 font-medium">When</th>
+                  <th className="py-1.5 font-medium">Who</th>
+                  <th className="py-1.5 font-medium">Device</th>
+                  <th className="py-1.5 font-medium">Internet address</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((v, i) => (
+                  <tr key={i} className="border-t border-tal-line">
+                    <td className="py-1.5 whitespace-nowrap text-tal-plum">
+                      {new Date(v.when).toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                    </td>
+                    <td className="py-1.5 text-tal-plum break-all">
+                      {v.who}
+                      {v.robot && <span className="ml-1 text-xs text-tal-plum-soft">(robot)</span>}
+                    </td>
+                    <td className="py-1.5 text-tal-plum-soft">{DEVICE_LABEL[v.device] ?? v.device}</td>
+                    <td className="py-1.5 text-tal-plum-soft tabular-nums">{v.ip ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

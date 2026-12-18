@@ -82,7 +82,8 @@ function weekStart(iso: string): string {
 
 export async function buildAnalyticsSummary(
   fromDate: string,
-  toDate: string
+  toDate: string,
+  opts: { includeAdmins?: boolean } = {}
 ): Promise<AnalyticsSummary> {
   const supabase = createServiceClient();
 
@@ -188,7 +189,7 @@ export async function buildAnalyticsSummary(
   }));
 
   // 9. Journeys — step-by-step shop and sign-up funnels from /api/funnel.
-  const journeys = await buildJourneys(fromDate, toDate);
+  const journeys = await buildJourneys(fromDate, toDate, !!opts.includeAdmins);
 
   return {
     windowFrom: fromDate,
@@ -211,7 +212,7 @@ export async function buildAnalyticsSummary(
   };
 }
 
-async function buildJourneys(fromDate: string, toDate: string): Promise<AnalyticsSummary["journeys"]> {
+async function buildJourneys(fromDate: string, toDate: string, includeAdmins: boolean): Promise<AnalyticsSummary["journeys"]> {
   const supabase = createServiceClient();
   const keys = [...SHOP_STEPS, ...APP_STEPS, ...FAIL_STEPS].map((s) => s.key);
   const [{ data, error }, { data: admins }] = await Promise.all([
@@ -226,7 +227,9 @@ async function buildJourneys(fromDate: string, toDate: string): Promise<Analytic
   ]);
   if (error) throw error;
   // Admins' own testing isn't customer behaviour.
-  const adminEmails = new Set(((admins ?? []) as { email: string | null }[]).map((a) => (a.email ?? "").toLowerCase()));
+  const adminEmails = new Set(
+    includeAdmins ? [] : ((admins ?? []) as { email: string | null }[]).map((a) => (a.email ?? "").toLowerCase())
+  );
   const rows = ((data ?? []) as { username: string; action: string; page: string }[]).filter(
     (r) => !adminEmails.has((r.username ?? "").toLowerCase())
   );

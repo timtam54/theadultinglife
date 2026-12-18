@@ -19,7 +19,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "invalid_from" }, { status: 400 });
     }
     const toDate = isIsoDate(to) ? to : new Date().toISOString().slice(0, 10);
-    const summary = await buildAnalyticsSummary(from, toDate);
+    const includeAdmins = request.nextUrl.searchParams.get("admins") === "1";
+    const summary = await buildAnalyticsSummary(from, toDate, { includeAdmins });
     return NextResponse.json(summary);
   } catch (e) {
     return apiError("api:admin.analytics.GET", e);
